@@ -173,7 +173,7 @@ Um microserviço dedicado (`ia-service`) que integra o **Google Gemini** (free t
 
 ## Documentação da API
 
-Cada um dos 6 serviços de negócio gera sua própria especificação OpenAPI a partir dos controllers
+Cada um dos 6 serviços de negócio (auth, cliente, processo, financeiro, auditoria e ia) gera sua própria especificação OpenAPI a partir dos controllers
 (springdoc), sem anotação manual em endpoint nenhum. O gateway agrega as seis num Swagger UI só:
 
 **http://localhost:8090/swagger-ui.html**
@@ -192,7 +192,7 @@ já que o gateway nem as roteia.
 
 ## Frontend (`/frontend`)
 
-SPA em **React + Vite + TypeScript**, tema escuro, componentes shadcn/ui, que consome o backend via gateway:
+SPA em **React + Vite + TypeScript**, tema claro/escuro, componentes shadcn/ui, que consome o backend via gateway:
 
 - **Landing page** pública e **app do escritório** — dashboard com KPIs reais, clientes, processos, agenda, financeiro (com relatório por período), equipe e configurações (organização, perfil, senha, 2FA e auditoria).
 - **Lexo IA**: chat jurídico e rascunho de petição na mesma tela, em abas; respostas renderizadas em markdown.
@@ -263,19 +263,21 @@ powershell -ExecutionPolicy Bypass -File scripts\stop-all.ps1    # derruba os pr
 
 ### Opção 3 — Manual (passo a passo)
 
-### 1. Infraestrutura (Docker)
+#### 1. Infraestrutura (Docker)
+
+O `docker compose up -d` sem argumentos sobe também os serviços e o frontend. Para subir só a infraestrutura:
 
 ```bash
-docker compose up -d      # PostgreSQL (x5), Redis, Kafka, RabbitMQ, Zipkin, Mailpit
+docker compose up -d auth-db cliente-db processo-db financeiro-db auditoria-db redis kafka rabbitmq zipkin mailpit
 ```
 
-### 2. Compile
+#### 2. Compile
 
 ```bash
 mvn clean package
 ```
 
-### 3. Suba os serviços (Eureka primeiro)
+#### 3. Suba os serviços (Eureka primeiro)
 
 Defina o profile `dev` antes (o gateway e o auth-service recusam iniciar com o segredo default fora de `dev`):
 `export SPRING_PROFILES_ACTIVE=dev` (Linux/Mac) · `$env:SPRING_PROFILES_ACTIVE="dev"` (PowerShell).
@@ -292,7 +294,7 @@ java -jar notificacao-service/target/notificacao-service-0.1.0.jar # 8085
 java -jar ia-service/target/ia-service-0.1.0.jar                   # 8087
 ```
 
-### 4. (Opcional) Ligue a IA real
+#### 4. (Opcional) Ligue a IA real
 
 ```bash
 # Windows (variável de ambiente do usuário) — depois reinicie o ia-service:
@@ -301,7 +303,7 @@ setx GEMINI_API_KEY "sua-chave-do-aistudio"
 
 Sem a chave, a Lexo IA roda em modo *fallback* (mock) — nada quebra.
 
-### 5. Use a API (tudo pelo gateway, porta 8090)
+#### 5. Use a API (tudo pelo gateway, porta 8090)
 
 ```bash
 # Registrar (rota pública)
@@ -334,7 +336,8 @@ Passo a passo completo em [`docs/deploy.md`](docs/deploy.md).
 | 8090 | API Gateway (entrada única) |
 | 8081–8087 | Serviços (financeiro, auth, cliente, auditoria, notificacao, processo, ia) |
 | 8761 | Eureka |
-| 5180 | Frontend (Vite) |
+| 3000 | Frontend (Docker) |
+| 5180 | Frontend (Vite, `npm run dev`) |
 | 5434–5438 | PostgreSQL (um por serviço) |
 | 6380 | Redis · 9094 Kafka · 5673/15673 RabbitMQ · 9411 Zipkin · 1025/8025 Mailpit |
 
