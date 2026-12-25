@@ -40,6 +40,11 @@ class RefreshTokenPersistenceAdapter implements SaveRefreshTokenPort, LoadRefres
     }
 
     @Override
+    public Optional<UserId> ownerOf(String tokenHash) {
+        return repository.findUserIdByTokenHash(tokenHash).map(UserId::new);
+    }
+
+    @Override
     public int revokeAll(UserId userId, Instant now) {
         return repository.revokeAllOfUser(userId.value(), now);
     }

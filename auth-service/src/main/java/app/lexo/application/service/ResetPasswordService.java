@@ -5,7 +5,7 @@ import app.lexo.application.port.in.ResetPasswordUseCase;
 import app.lexo.application.port.out.AccountEvent;
 import app.lexo.application.port.out.DeletePasswordResetsPort;
 import app.lexo.application.port.out.LoadPasswordResetPort;
-import app.lexo.application.port.out.LoadUserPort;
+import app.lexo.application.port.out.LockUserPort;
 import app.lexo.application.port.out.PasswordChangedEmail;
 import app.lexo.application.port.out.PasswordHasher;
 import app.lexo.application.port.out.PublishEventPort;
@@ -26,7 +26,7 @@ class ResetPasswordService implements ResetPasswordUseCase {
 
     private final LoadPasswordResetPort loadPasswordResetPort;
     private final DeletePasswordResetsPort deletePasswordResetsPort;
-    private final LoadUserPort loadUserPort;
+    private final LockUserPort lockUserPort;
     private final SaveUserPort saveUserPort;
     private final PasswordHasher passwordHasher;
     private final SessionTerminator sessions;
@@ -35,13 +35,13 @@ class ResetPasswordService implements ResetPasswordUseCase {
     private final Clock clock;
 
     ResetPasswordService(LoadPasswordResetPort loadPasswordResetPort,
-                         DeletePasswordResetsPort deletePasswordResetsPort, LoadUserPort loadUserPort,
+                         DeletePasswordResetsPort deletePasswordResetsPort, LockUserPort lockUserPort,
                          SaveUserPort saveUserPort, PasswordHasher passwordHasher, SessionTerminator sessions,
                          PublishEventPort publishEventPort, SendPasswordEmailPort sendPasswordEmailPort,
                          Clock clock) {
         this.loadPasswordResetPort = loadPasswordResetPort;
         this.deletePasswordResetsPort = deletePasswordResetsPort;
-        this.loadUserPort = loadUserPort;
+        this.lockUserPort = lockUserPort;
         this.saveUserPort = saveUserPort;
         this.passwordHasher = passwordHasher;
         this.sessions = sessions;
@@ -57,7 +57,7 @@ class ResetPasswordService implements ResetPasswordUseCase {
         }
         User user = loadPasswordResetPort.byTokenHash(TokenSecret.hash(command.token()))
                 .filter(reset -> !reset.isExpiredAt(clock.instant()))
-                .flatMap(reset -> loadUserPort.byId(reset.userId()))
+                .flatMap(reset -> lockUserPort.lock(reset.userId()))
                 .orElseThrow(() -> new InvalidDataException(ResetPasswordCommand.INVALID_LINK));
 
         user.changePassword(passwordHasher.hash(command.password()));

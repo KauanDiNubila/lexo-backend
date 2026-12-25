@@ -43,7 +43,7 @@ class SessionUseCasesTest {
     void wire() {
         h = new AuthHarness();
         register = new RegisterOrganizationService(h.store, h.store, h.store, h.hasher, h.sessions, Fakes.CLOCK);
-        login = new LoginService(h.store, h.attempts, h.hasher, h.cipher, h.totp, h.sessions);
+        login = new LoginService(h.store, h.store, h.attempts, h.hasher, h.cipher, h.totp, h.sessions);
         refresh = new RefreshSessionService(h.store, h.store, h.store, h.store, h.sessions, Fakes.CLOCK);
         logout = new LogoutService(h.store, h.store, Fakes.CLOCK);
     }

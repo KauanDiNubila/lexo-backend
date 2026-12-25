@@ -3,7 +3,7 @@ package app.lexo.application.service;
 import app.lexo.application.port.in.ConfirmTwoFactorCommand;
 import app.lexo.application.port.in.ConfirmTwoFactorUseCase;
 import app.lexo.application.port.out.AccountEvent;
-import app.lexo.application.port.out.LoadUserPort;
+import app.lexo.application.port.out.LockUserPort;
 import app.lexo.application.port.out.PublishEventPort;
 import app.lexo.application.port.out.SaveUserPort;
 import app.lexo.application.port.out.SecretCipherPort;
@@ -18,16 +18,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class ConfirmTwoFactorService implements ConfirmTwoFactorUseCase {
 
-    private final LoadUserPort loadUserPort;
+    private final LockUserPort lockUserPort;
     private final SaveUserPort saveUserPort;
     private final SecretCipherPort secretCipherPort;
     private final TotpPort totpPort;
     private final SessionTerminator sessions;
     private final PublishEventPort publishEventPort;
 
-    ConfirmTwoFactorService(LoadUserPort loadUserPort, SaveUserPort saveUserPort, SecretCipherPort secretCipherPort,
+    ConfirmTwoFactorService(LockUserPort lockUserPort, SaveUserPort saveUserPort, SecretCipherPort secretCipherPort,
                             TotpPort totpPort, SessionTerminator sessions, PublishEventPort publishEventPort) {
-        this.loadUserPort = loadUserPort;
+        this.lockUserPort = lockUserPort;
         this.saveUserPort = saveUserPort;
         this.secretCipherPort = secretCipherPort;
         this.totpPort = totpPort;
@@ -37,7 +37,7 @@ class ConfirmTwoFactorService implements ConfirmTwoFactorUseCase {
 
     @Override
     public void confirm(ConfirmTwoFactorCommand command) {
-        User user = loadUserPort.inOrganization(command.organizationId(), command.actor().userId())
+        User user = lockUserPort.lockInOrganization(command.organizationId(), command.actor().userId())
                 .orElseThrow(UnknownSessionUserException::new);
         String pending = user.pendingTwoFactorSecret()
                 .orElseThrow(() -> new InvalidDataException("Sessão expirada. Reinicie o processo."));

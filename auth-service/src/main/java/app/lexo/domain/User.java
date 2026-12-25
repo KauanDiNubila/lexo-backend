@@ -3,6 +3,7 @@ package app.lexo.domain;
 import app.lexo.common.security.Role;
 
 import java.time.Instant;
+import java.util.Objects;
 import java.util.Optional;
 
 public class User {
@@ -55,6 +56,12 @@ public class User {
 
     public void changePassword(String newPasswordHash) {
         this.passwordHash = newPasswordHash;
+    }
+
+    public boolean hasSameCredentialsAs(User other) {
+        return passwordHash.equals(other.passwordHash)
+                && twoFactorEnabled == other.twoFactorEnabled
+                && Objects.equals(twoFactorSecret, other.twoFactorSecret);
     }
 
     public boolean requiresTwoFactor() {

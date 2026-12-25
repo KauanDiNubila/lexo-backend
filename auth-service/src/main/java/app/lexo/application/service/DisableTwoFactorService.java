@@ -3,7 +3,7 @@ package app.lexo.application.service;
 import app.lexo.application.port.in.DisableTwoFactorCommand;
 import app.lexo.application.port.in.DisableTwoFactorUseCase;
 import app.lexo.application.port.out.AccountEvent;
-import app.lexo.application.port.out.LoadUserPort;
+import app.lexo.application.port.out.LockUserPort;
 import app.lexo.application.port.out.PublishEventPort;
 import app.lexo.application.port.out.SaveUserPort;
 import app.lexo.application.port.out.SecretCipherPort;
@@ -18,16 +18,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class DisableTwoFactorService implements DisableTwoFactorUseCase {
 
-    private final LoadUserPort loadUserPort;
+    private final LockUserPort lockUserPort;
     private final SaveUserPort saveUserPort;
     private final SecretCipherPort secretCipherPort;
     private final TotpPort totpPort;
     private final SessionTerminator sessions;
     private final PublishEventPort publishEventPort;
 
-    DisableTwoFactorService(LoadUserPort loadUserPort, SaveUserPort saveUserPort, SecretCipherPort secretCipherPort,
+    DisableTwoFactorService(LockUserPort lockUserPort, SaveUserPort saveUserPort, SecretCipherPort secretCipherPort,
                             TotpPort totpPort, SessionTerminator sessions, PublishEventPort publishEventPort) {
-        this.loadUserPort = loadUserPort;
+        this.lockUserPort = lockUserPort;
         this.saveUserPort = saveUserPort;
         this.secretCipherPort = secretCipherPort;
         this.totpPort = totpPort;
@@ -37,7 +37,7 @@ class DisableTwoFactorService implements DisableTwoFactorUseCase {
 
     @Override
     public void disable(DisableTwoFactorCommand command) {
-        User user = loadUserPort.inOrganization(command.organizationId(), command.actor().userId())
+        User user = lockUserPort.lockInOrganization(command.organizationId(), command.actor().userId())
                 .orElseThrow(UnknownSessionUserException::new);
         if (!user.hasTwoFactorSecret()) {
             throw new InvalidDataException("2FA não está ativado.");

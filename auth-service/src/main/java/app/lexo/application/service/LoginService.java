@@ -5,6 +5,7 @@ import app.lexo.application.port.in.LoginUseCase;
 import app.lexo.application.port.in.SessionResponse;
 import app.lexo.application.port.out.LoadUserPort;
 import app.lexo.application.port.out.AttemptCounterPort;
+import app.lexo.application.port.out.LockUserPort;
 import app.lexo.application.port.out.PasswordHasher;
 import app.lexo.application.port.out.SecretCipherPort;
 import app.lexo.application.port.out.TotpPort;
@@ -28,15 +29,18 @@ class LoginService implements LoginUseCase {
     private static final Duration WINDOW = Duration.ofMinutes(15);
 
     private final LoadUserPort loadUserPort;
+    private final LockUserPort lockUserPort;
     private final AttemptCounterPort attemptCounterPort;
     private final PasswordHasher passwordHasher;
     private final SecretCipherPort secretCipherPort;
     private final TotpPort totpPort;
     private final SessionIssuer sessions;
 
-    LoginService(LoadUserPort loadUserPort, AttemptCounterPort attemptCounterPort, PasswordHasher passwordHasher,
-                 SecretCipherPort secretCipherPort, TotpPort totpPort, SessionIssuer sessions) {
+    LoginService(LoadUserPort loadUserPort, LockUserPort lockUserPort, AttemptCounterPort attemptCounterPort,
+                 PasswordHasher passwordHasher, SecretCipherPort secretCipherPort, TotpPort totpPort,
+                 SessionIssuer sessions) {
         this.loadUserPort = loadUserPort;
+        this.lockUserPort = lockUserPort;
         this.attemptCounterPort = attemptCounterPort;
         this.passwordHasher = passwordHasher;
         this.secretCipherPort = secretCipherPort;
@@ -71,8 +75,11 @@ class LoginService implements LoginUseCase {
             requireValidTwoFactorCode(user, command.totpCode());
         }
 
+        User current = lockUserPort.lock(user.id()).filter(user::hasSameCredentialsAs)
+                .orElseThrow(InvalidCredentialsException::new);
+
         attemptCounterPort.reset(pairKey);
-        return sessions.start(user);
+        return sessions.start(current);
     }
 
     private boolean register(String key, int max) {

@@ -3,8 +3,8 @@ package app.lexo.application.service;
 import app.lexo.application.port.in.ChangePasswordCommand;
 import app.lexo.application.port.in.ChangePasswordUseCase;
 import app.lexo.application.port.out.AccountEvent;
-import app.lexo.application.port.out.LoadUserPort;
 import app.lexo.application.port.out.AttemptCounterPort;
+import app.lexo.application.port.out.LockUserPort;
 import app.lexo.application.port.out.PasswordChangedEmail;
 import app.lexo.application.port.out.PasswordHasher;
 import app.lexo.application.port.out.PublishEventPort;
@@ -27,7 +27,7 @@ class ChangePasswordService implements ChangePasswordUseCase {
     private static final int ATTEMPTS = 5;
     private static final Duration WINDOW = Duration.ofMinutes(15);
 
-    private final LoadUserPort loadUserPort;
+    private final LockUserPort lockUserPort;
     private final SaveUserPort saveUserPort;
     private final AttemptCounterPort attemptCounterPort;
     private final PasswordHasher passwordHasher;
@@ -35,10 +35,10 @@ class ChangePasswordService implements ChangePasswordUseCase {
     private final PublishEventPort publishEventPort;
     private final SendPasswordEmailPort sendPasswordEmailPort;
 
-    ChangePasswordService(LoadUserPort loadUserPort, SaveUserPort saveUserPort, AttemptCounterPort attemptCounterPort,
+    ChangePasswordService(LockUserPort lockUserPort, SaveUserPort saveUserPort, AttemptCounterPort attemptCounterPort,
                           PasswordHasher passwordHasher, SessionTerminator sessions,
                           PublishEventPort publishEventPort, SendPasswordEmailPort sendPasswordEmailPort) {
-        this.loadUserPort = loadUserPort;
+        this.lockUserPort = lockUserPort;
         this.saveUserPort = saveUserPort;
         this.attemptCounterPort = attemptCounterPort;
         this.passwordHasher = passwordHasher;
@@ -56,7 +56,7 @@ class ChangePasswordService implements ChangePasswordUseCase {
         if (!attemptCounterPort.register(attemptsKey, ATTEMPTS, WINDOW)) {
             throw new TooManyRequestsException("Muitas tentativas. Tente novamente em alguns minutos.");
         }
-        User user = loadUserPort.inOrganization(command.organizationId(), command.actor().userId())
+        User user = lockUserPort.lockInOrganization(command.organizationId(), command.actor().userId())
                 .orElseThrow(UserNotFoundException::new);
         if (!passwordHasher.matches(command.currentPassword(), user.passwordHash())) {
             throw new InvalidDataException("Senha atual incorreta");
