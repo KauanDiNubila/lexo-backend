@@ -100,8 +100,9 @@ class DeadlinePersistenceAdapter implements SaveDeadlinePort, LoadDeadlinePort, 
     }
 
     @Override
-    public void markNotified(Deadline deadline, Instant now) {
-        repository.markNotified(deadline.id().value(), deadline.data().date(), now);
+    public boolean markNotified(Deadline deadline, Instant now) {
+        return repository.markNotified(deadline.id().value(), deadline.organizationId().value(),
+                deadline.data().date(), deadline.status(), now) > 0;
     }
 
     @Override

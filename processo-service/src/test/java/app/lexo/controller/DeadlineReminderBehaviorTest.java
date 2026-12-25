@@ -218,7 +218,8 @@ class DeadlineReminderBehaviorTest extends IntegrationTestBase {
         String lastAddress = UUID.randomUUID() + "@firm.com";
         Identity other = Identity.create();
         String first = deadlineRemindedTo(Identity.create(), firstAddress, "NT-007");
-        String deleted = deadlineRemindedTo(other, UUID.randomUUID() + "@firm.com", "NT-008");
+        String deletedAddress = UUID.randomUUID() + "@firm.com";
+        String deleted = deadlineRemindedTo(other, deletedAddress, "NT-008");
         String last = deadlineRemindedTo(Identity.create(), lastAddress, "NT-009");
         onFirstReminder(() -> deleteAs(other, "/api/agenda/" + deleted), 204);
 
@@ -227,18 +228,20 @@ class DeadlineReminderBehaviorTest extends IntegrationTestBase {
 
         verifyEmails(firstAddress, 1);
         verifyEmails(lastAddress, 1);
+        verifyEmails(deletedAddress, 0);
         assertThat(wasNotified(first)).isTrue();
         assertThat(wasNotified(last)).isTrue();
     }
 
     @Test
-    @DisplayName("a deadline moved to a new date during the run keeps the new date and is reminded again")
+    @DisplayName("a deadline moved to a new date during the run keeps the new date and is reminded on the next run")
     void rescheduledDuringTheRun() throws Exception {
+        deadlineRemindedTo(Identity.create(), UUID.randomUUID() + "@firm.com", "NT-010");
         Identity id = Identity.create();
         String address = UUID.randomUUID() + "@firm.com";
         String responsibleId = newId();
         responsibleWithEmail(responsibleId, address);
-        String caseId = caseWithResponsible(id, responsibleId, "NT-010");
+        String caseId = caseWithResponsible(id, responsibleId, "NT-011");
         String deadlineId = createDeadline(id, caseId, "PRAZO", Duration.ofDays(1));
         Instant newDate = Instant.now().plus(Duration.ofDays(2)).truncatedTo(ChronoUnit.SECONDS);
         onFirstReminder(() -> putAs(id, "/api/agenda/" + deadlineId, Map.of("caseId", caseId, "title", "Moved",
@@ -249,8 +252,9 @@ class DeadlineReminderBehaviorTest extends IntegrationTestBase {
         assertThat(jdbc.queryForObject("select date from deadlines where id = ?", Timestamp.class, deadlineId)
                 .toInstant()).isEqualTo(newDate);
         assertThat(wasNotified(deadlineId)).isFalse();
+        verifyEmails(address, 0);
         runReminders();
-        verifyEmails(address, 2);
+        verifyEmails(address, 1);
         assertThat(wasNotified(deadlineId)).isTrue();
     }
 

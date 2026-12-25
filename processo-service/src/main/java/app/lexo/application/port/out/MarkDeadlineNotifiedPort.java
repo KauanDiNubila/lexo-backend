@@ -6,5 +6,5 @@ import java.time.Instant;
 
 public interface MarkDeadlineNotifiedPort {
 
-    void markNotified(Deadline deadline, Instant now);
+    boolean markNotified(Deadline deadline, Instant now);
 }

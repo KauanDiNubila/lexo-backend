@@ -14,7 +14,6 @@ import app.lexo.domain.OrganizationId;
 import app.lexo.domain.UserId;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.transaction.support.TransactionOperations;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -40,6 +39,7 @@ class SendDeadlineRemindersServiceTest {
     private final List<DeadlineReminder> sent = new ArrayList<>();
     private final List<String> lookups = new ArrayList<>();
     private boolean windowFree = true;
+    private boolean databaseUp = true;
     private boolean queueUp = true;
     private final SendDeadlineRemindersService service = new SendDeadlineRemindersService(
             (key, ttl) -> windowFree, deadlines, cases,
@@ -47,14 +47,20 @@ class SendDeadlineRemindersServiceTest {
                 lookups.add(user.value());
                 return Optional.ofNullable(contacts.get(user.value()));
             },
-            this::queue, deadlines, TransactionOperations.withoutTransaction(),
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            this::queue, this::mark, deadlines, Clock.fixed(NOW, ZoneOffset.UTC));
 
     private boolean queue(DeadlineReminder reminder) {
         if ("broken@firm.com".equals(reminder.recipientEmail())) {
             throw new IllegalStateException("cannot be queued");
         }
         return queueUp && sent.add(reminder);
+    }
+
+    private boolean mark(Deadline deadline, Instant now) {
+        if (!databaseUp) {
+            throw new IllegalStateException("database down");
+        }
+        return deadlines.markNotified(deadline, now);
     }
 
     private CaseId openCase(String responsible) {
@@ -158,6 +164,22 @@ class SendDeadlineRemindersServiceTest {
         assertThat(sent).extracting(DeadlineReminder::recipientEmail).containsExactly("ana@firm.com");
         assertThat(deadlines.all()).extracting(deadline -> deadline.notifiedAt() != null)
                 .containsExactly(false, true);
+    }
+
+    @Test
+    @DisplayName("sends nothing that it could not mark, so no reminder is repeated on the next run")
+    void databaseDown() {
+        contacts.put("user-1", new UserContact("Ana", "ana@firm.com"));
+        deadlineAt(openCase("user-1"), Duration.ofDays(1));
+        deadlineAt(openCase("user-1"), Duration.ofDays(2));
+        databaseUp = false;
+
+        assertThat(service.sendReminders()).isZero();
+        assertThat(sent).isEmpty();
+
+        databaseUp = true;
+        assertThat(service.sendReminders()).isEqualTo(2);
+        assertThat(sent).hasSize(2);
     }
 
     @Test
