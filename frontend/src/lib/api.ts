@@ -12,6 +12,19 @@ export class ApiError extends Error {
   }
 }
 
+export type Usuario = {
+  id: string;
+  organizationId: string;
+  role: string;
+  name: string;
+  email: string;
+};
+
+export type AuthResponse = {
+  accessToken: string;
+  user: Usuario;
+};
+
 localStorage.removeItem("lexo_token");
 
 let accessToken: string | null = null;
@@ -44,7 +57,7 @@ async function erroDe(res: Response): Promise<ApiError> {
   return new ApiError(res.status, code, msg);
 }
 
-async function executarRefresh(): Promise<string> {
+async function executarRefresh(): Promise<AuthResponse> {
   const res = await fetch(BASE + "/api/auth/refresh", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -52,15 +65,19 @@ async function executarRefresh(): Promise<string> {
   });
   if (!res.ok) throw await erroDe(res);
 
-  const data = await res.json();
-  accessToken = data.accessToken as string;
-  return accessToken;
+  const data = (await res.json()) as AuthResponse;
+  accessToken = data.accessToken;
+  return data;
 }
 
-let refreshEmAndamento: Promise<string> | null = null;
+let refreshEmAndamento: Promise<AuthResponse> | null = null;
 
-export function renovarSessao(): Promise<string> {
-  refreshEmAndamento ??= executarRefresh().finally(() => {
+function umaAbaPorVez(): Promise<AuthResponse> {
+  return navigator.locks ? navigator.locks.request("lexo-refresh", executarRefresh) : executarRefresh();
+}
+
+export function renovarSessao(): Promise<AuthResponse> {
+  refreshEmAndamento ??= umaAbaPorVez().finally(() => {
     refreshEmAndamento = null;
   });
   return refreshEmAndamento;
@@ -83,8 +100,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
   if (res.status === 401 && !ehRotaDeAuth(path)) {
     try {
-      const novoToken = await renovarSessao();
-      res = await enviar(method, path, body, novoToken);
+      const sessao = await renovarSessao();
+      res = await enviar(method, path, body, sessao.accessToken);
     } catch {
       deslogarLocalmente();
       throw new ApiError(401, "SESSAO_EXPIRADA", "Sessão expirada. Faça login novamente.");
