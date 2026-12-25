@@ -2,6 +2,7 @@ package app.lexo.application.service;
 
 import app.lexo.application.port.out.LoadClientPort;
 import app.lexo.application.port.out.DeleteClientPort;
+import app.lexo.application.port.out.LockClientPort;
 import app.lexo.application.port.out.SaveClientPort;
 import app.lexo.domain.Client;
 import app.lexo.domain.ClientId;
@@ -14,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-class InMemoryClients implements SaveClientPort, LoadClientPort, DeleteClientPort {
+class InMemoryClients implements SaveClientPort, LoadClientPort, LockClientPort, DeleteClientPort {
 
     static final Instant NOW = Instant.parse("2026-11-11T12:00:00Z");
 
@@ -35,6 +36,11 @@ class InMemoryClients implements SaveClientPort, LoadClientPort, DeleteClientPor
     public Optional<Client> byId(OrganizationId organizationId, ClientId clientId) {
         return Optional.ofNullable(clients.get(clientId.value()))
                 .filter(c -> c.organizationId().equals(organizationId));
+    }
+
+    @Override
+    public Optional<Client> lock(OrganizationId organizationId, ClientId clientId) {
+        return byId(organizationId, clientId);
     }
 
     @Override

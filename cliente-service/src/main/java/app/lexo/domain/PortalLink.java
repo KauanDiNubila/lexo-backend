@@ -2,7 +2,7 @@ package app.lexo.domain;
 
 import java.time.Instant;
 
-public record PortalLink(String tokenHash, Instant expiresAt) {
+public record PortalLink(String tokenHash, Instant expiresAt, PortalIssuer issuer) {
 
     public PortalLink {
         if (tokenHash == null || tokenHash.isBlank()) {

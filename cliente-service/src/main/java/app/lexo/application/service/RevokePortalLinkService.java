@@ -2,7 +2,9 @@ package app.lexo.application.service;
 
 import app.lexo.application.port.in.RevokePortalLinkCommand;
 import app.lexo.application.port.in.RevokePortalLinkUseCase;
-import app.lexo.application.port.out.LoadClientPort;
+import app.lexo.application.port.out.ClientEvent;
+import app.lexo.application.port.out.LockClientPort;
+import app.lexo.application.port.out.PublishEventPort;
 import app.lexo.application.port.out.SaveClientPort;
 import app.lexo.domain.Client;
 import app.lexo.domain.ClientNotFoundException;
@@ -13,19 +15,27 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class RevokePortalLinkService implements RevokePortalLinkUseCase {
 
-    private final LoadClientPort loadClientPort;
+    private final LockClientPort lockClientPort;
     private final SaveClientPort saveClientPort;
+    private final PublishEventPort publishEventPort;
 
-    RevokePortalLinkService(LoadClientPort loadClientPort, SaveClientPort saveClientPort) {
-        this.loadClientPort = loadClientPort;
+    RevokePortalLinkService(LockClientPort lockClientPort, SaveClientPort saveClientPort,
+                            PublishEventPort publishEventPort) {
+        this.lockClientPort = lockClientPort;
         this.saveClientPort = saveClientPort;
+        this.publishEventPort = publishEventPort;
     }
 
     @Override
     public void revoke(RevokePortalLinkCommand command) {
-        Client client = loadClientPort.byId(command.organizationId(), command.clientId())
+        Client client = lockClientPort.lock(command.organizationId(), command.clientId())
                 .orElseThrow(ClientNotFoundException::new);
+        if (!client.hasPortalLink()) {
+            return;
+        }
+
         client.revokePortalLink();
         saveClientPort.save(client);
+        publishEventPort.publish(ClientEvent.portalLinkRevoked(client, command.actor()));
     }
 }

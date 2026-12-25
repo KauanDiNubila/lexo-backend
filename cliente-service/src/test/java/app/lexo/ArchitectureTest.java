@@ -1,5 +1,10 @@
 package app.lexo;
 
+import app.lexo.application.port.out.DeleteClientPort;
+import app.lexo.application.port.out.LoadClientPort;
+import app.lexo.application.port.out.SaveClientPort;
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
@@ -40,6 +45,17 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule nothingOutsideAdaptersDependsOnThem = noClasses().that().resideOutsideOfPackage("..adapter..")
             .should().dependOnClassesThat().resideInAPackage("..adapter..");
+
+    @ArchTest
+    static final ArchRule clientChangesLockTheClientFirst = noClasses().that().resideInAPackage("..application.service..")
+            .and(DescribedPredicate.describe("change clients", ArchitectureTest::changesClients))
+            .should().dependOnClassesThat().areAssignableTo(LoadClientPort.class);
+
+    private static boolean changesClients(JavaClass type) {
+        return type.getDirectDependenciesFromSelf().stream()
+                .anyMatch(dependency -> dependency.getTargetClass().isEquivalentTo(SaveClientPort.class)
+                        || dependency.getTargetClass().isEquivalentTo(DeleteClientPort.class));
+    }
 
     @ArchTest
     static final ArchRule transactionOnlyInUseCases = noClasses().that().resideOutsideOfPackage("..application.service..")

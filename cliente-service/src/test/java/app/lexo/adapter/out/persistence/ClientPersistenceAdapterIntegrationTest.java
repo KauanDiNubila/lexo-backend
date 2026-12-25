@@ -14,6 +14,7 @@ import app.lexo.application.port.out.SaveClientPort;
 import app.lexo.common.web.PageResult;
 import app.lexo.domain.Client;
 import app.lexo.domain.ClientId;
+import app.lexo.domain.PortalIssuer;
 import app.lexo.domain.TaxId;
 import app.lexo.domain.ClientData;
 import app.lexo.domain.OrganizationId;
@@ -31,6 +32,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DisplayName("Client persistence adapter (integration, Postgres)")
 class ClientPersistenceAdapterIntegrationTest extends IntegrationTestBase {
+
+    private static final PortalIssuer ISSUER = new PortalIssuer("user-1", "Ana");
 
     @Autowired
     private SaveClientPort save;
@@ -112,7 +115,7 @@ class ClientPersistenceAdapterIntegrationTest extends IntegrationTestBase {
         Client client = saveClient(organization, "Helena Prado", null, null);
         String token = UUID.randomUUID().toString().replace("-", "");
         Instant now = Instant.now();
-        client.generatePortalLink(PortalToken.hash(token), now, 90);
+        client.generatePortalLink(PortalToken.hash(token), now, 90, ISSUER);
         save.save(client);
 
         Client byToken = load.byPortalTokenHash(PortalToken.hash(token)).orElseThrow();

@@ -10,6 +10,7 @@ import app.lexo.common.portal.PortalDtos.PortalCase;
 import app.lexo.domain.Client;
 import app.lexo.domain.ClientData;
 import app.lexo.domain.OrganizationId;
+import app.lexo.domain.PortalIssuer;
 import app.lexo.domain.PortalToken;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DisplayName("GetPortalService")
 class GetPortalServiceTest {
 
+    private static final PortalIssuer ISSUER = new PortalIssuer("user-1", "Ana");
+
     private static final OrganizationId ORGANIZATION = new OrganizationId("escritorio-1");
 
     private final InMemoryClients clients = new InMemoryClients();
@@ -43,7 +46,7 @@ class GetPortalServiceTest {
         Client client = clients.save(Client.register(ORGANIZATION,
                 new ClientData("Helena Prado", null, null, null, null)));
         String token = "a".repeat(64);
-        client.generatePortalLink(PortalToken.hash(token), NOW, validityDays);
+        client.generatePortalLink(PortalToken.hash(token), NOW, validityDays, ISSUER);
         clients.save(client);
         return token;
     }

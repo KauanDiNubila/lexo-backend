@@ -31,4 +31,8 @@ class ClientJpaEntity extends BaseEntity {
     String portalTokenHash;
 
     Instant portalTokenExpiresAt;
+
+    String portalCreatedBy;
+
+    String portalCreatedByName;
 }

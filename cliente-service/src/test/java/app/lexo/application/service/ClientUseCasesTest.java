@@ -44,8 +44,8 @@ class ClientUseCasesTest {
     private final UpdateClientService update = new UpdateClientService(clients, clients, events, clock);
     private final DeleteClientService delete = new DeleteClientService(clients, clients, events);
     private final GeneratePortalLinkService generateLink =
-            new GeneratePortalLinkService(clients, clients, clock, new PortalSettings(90));
-    private final RevokePortalLinkService revokeLink = new RevokePortalLinkService(clients, clients);
+            new GeneratePortalLinkService(clients, clients, events, clock, new PortalSettings(90));
+    private final RevokePortalLinkService revokeLink = new RevokePortalLinkService(clients, clients, events);
 
     private ClientData data(String name, String taxId) {
         return new ClientData(name, TaxId.optional(taxId), "maria@escritorio.com", "11999990000", null);
@@ -152,7 +152,7 @@ class ClientUseCasesTest {
     void generateLink() {
         ClientResponse created = cadastrar("Helena Prado");
 
-        PortalLinkResponse link = generateLink.generate(new GeneratePortalLinkCommand(ORGANIZATION, new ClientId(created.id())));
+        PortalLinkResponse link = generateLink.generate(new GeneratePortalLinkCommand(ORGANIZATION, new ClientId(created.id()), ACTOR));
 
         assertThat(link.token()).hasSize(64);
         Client saved = clients.byPortalTokenHash(PortalToken.hash(link.token())).orElseThrow();
@@ -165,7 +165,7 @@ class ClientUseCasesTest {
     @DisplayName("a new link invalidates the previous one")
     void newLinkInvalidatesPrevious() {
         ClientResponse created = cadastrar("Helena Prado");
-        GeneratePortalLinkCommand command = new GeneratePortalLinkCommand(ORGANIZATION, new ClientId(created.id()));
+        GeneratePortalLinkCommand command = new GeneratePortalLinkCommand(ORGANIZATION, new ClientId(created.id()), ACTOR);
 
         String first = generateLink.generate(command).token();
         String second = generateLink.generate(command).token();
@@ -180,9 +180,9 @@ class ClientUseCasesTest {
     void revokeLink() {
         ClientResponse created = cadastrar("Helena Prado");
         ClientId id = new ClientId(created.id());
-        String token = generateLink.generate(new GeneratePortalLinkCommand(ORGANIZATION, id)).token();
+        String token = generateLink.generate(new GeneratePortalLinkCommand(ORGANIZATION, id, ACTOR)).token();
 
-        revokeLink.revoke(new RevokePortalLinkCommand(ORGANIZATION, id));
+        revokeLink.revoke(new RevokePortalLinkCommand(ORGANIZATION, id, ACTOR));
 
         assertThat(clients.byPortalTokenHash(PortalToken.hash(token))).isEmpty();
     }
@@ -193,9 +193,9 @@ class ClientUseCasesTest {
         ClientResponse created = cadastrar("Helena Prado");
         ClientId id = new ClientId(created.id());
 
-        assertThatThrownBy(() -> generateLink.generate(new GeneratePortalLinkCommand(OTHER_ORGANIZATION, id)))
+        assertThatThrownBy(() -> generateLink.generate(new GeneratePortalLinkCommand(OTHER_ORGANIZATION, id, ACTOR)))
                 .isInstanceOf(ClientNotFoundException.class);
-        assertThatThrownBy(() -> revokeLink.revoke(new RevokePortalLinkCommand(OTHER_ORGANIZATION, id)))
+        assertThatThrownBy(() -> revokeLink.revoke(new RevokePortalLinkCommand(OTHER_ORGANIZATION, id, ACTOR)))
                 .isInstanceOf(ClientNotFoundException.class);
     }
 }

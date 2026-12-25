@@ -79,6 +79,10 @@ public abstract class IntegrationTestBase {
             return new Identity(UUID.randomUUID().toString(), UUID.randomUUID().toString(), role, "Ana Advogada");
         }
 
+        public Identity colleague(String newRole, String newName) {
+            return new Identity(UUID.randomUUID().toString(), orgId, newRole, newName);
+        }
+
         public Identity withRole(String newRole) {
             return new Identity(userId, orgId, newRole, name);
         }
