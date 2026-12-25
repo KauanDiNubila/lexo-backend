@@ -4,6 +4,7 @@ import app.lexo.domain.CaseId;
 import app.lexo.domain.ClientId;
 import app.lexo.domain.InvoiceData;
 import app.lexo.domain.InvoiceStatus;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -15,7 +16,9 @@ record InvoiceRequest(
         @NotBlank(message = "Selecione um cliente") String clientId,
         String caseId,
         @NotBlank(message = "Descrição é obrigatória") String description,
-        @NotNull @Positive(message = "Valor deve ser maior que zero") BigDecimal amount,
+        @NotNull @Positive(message = "Valor deve ser maior que zero")
+        @Digits(integer = 10, fraction = 2, message = "Valor deve ter no máximo 10 dígitos inteiros e 2 casas decimais")
+        BigDecimal amount,
         @NotNull InvoiceStatus status,
         @NotNull(message = "Vencimento é obrigatório") Instant dueDate
 ) {

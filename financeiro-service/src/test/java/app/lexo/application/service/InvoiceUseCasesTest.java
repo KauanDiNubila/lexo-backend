@@ -17,6 +17,8 @@ import app.lexo.domain.InvoiceStatus;
 import app.lexo.domain.OrganizationId;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -112,6 +114,15 @@ class InvoiceUseCasesTest {
         assertThatThrownBy(() -> new CreateInvoiceCommand(ORGANIZATION, zero)).isInstanceOf(InvalidDataException.class);
         assertThatThrownBy(() -> new UpdateInvoiceCommand(ORGANIZATION, new InvoiceId("i1"), noDueDate))
                 .isInstanceOf(InvalidDataException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"10000000000", "0.001", "1e-2000000", "1e1000000", "1e2147483647"})
+    @DisplayName("the command rejects an amount that does not fit numeric(12,2)")
+    void amountOutOfRange(String amount) {
+        InvoiceData data = new InvoiceData(CLIENT, null, "x", new BigDecimal(amount), InvoiceStatus.PENDING, NOW);
+
+        assertThatThrownBy(() -> new CreateInvoiceCommand(ORGANIZATION, data)).isInstanceOf(InvalidDataException.class);
     }
 
     @Test
