@@ -17,6 +17,8 @@ import app.lexo.domain.InvoiceStatus;
 import app.lexo.domain.OrganizationId;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -24,6 +26,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -34,13 +37,13 @@ class InvoiceUseCasesTest {
     private static final Instant NOW = Instant.parse("2026-11-11T12:00:00Z");
     private static final OrganizationId ORGANIZATION = new OrganizationId("organization-1");
     private static final OrganizationId OTHER_ORGANIZATION = new OrganizationId("organization-2");
-    private static final ClientId CLIENT = new ClientId("client-1");
-    private static final CaseId CASE = new CaseId("case-1");
+    private static final ClientId CLIENT = new ClientId(newId());
+    private static final CaseId CASE = new CaseId(newId());
 
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
     private final InMemoryInvoices invoices = new InMemoryInvoices();
-    private final Set<String> knownClients = new HashSet<>(Set.of("client-1"));
-    private final Set<String> knownCases = new HashSet<>(Set.of("case-1"));
+    private final Set<String> knownClients = new HashSet<>(Set.of(CLIENT.value()));
+    private final Set<String> knownCases = new HashSet<>(Set.of(CASE.value()));
     private final InvoiceReferences references = new InvoiceReferences(
             (organization, client) -> knownClients.contains(client.value()),
             (organization, caseId) -> knownCases.contains(caseId.value()));
@@ -49,6 +52,10 @@ class InvoiceUseCasesTest {
     private final UpdateInvoiceService update = new UpdateInvoiceService(references, invoices, invoices, clock);
     private final ChangeInvoiceStatusService changeStatus = new ChangeInvoiceStatusService(invoices, invoices, clock);
     private final DeleteInvoiceService delete = new DeleteInvoiceService(invoices);
+
+    private static String newId() {
+        return UUID.randomUUID().toString();
+    }
 
     private InvoiceData data(ClientId client, CaseId caseId, InvoiceStatus status) {
         return new InvoiceData(client, caseId, "Consultation", new BigDecimal("100.00"), status,
@@ -75,9 +82,9 @@ class InvoiceUseCasesTest {
     @DisplayName("create with an unknown client or case fails with not found and saves nothing")
     void createWithUnknownReferences() {
         assertThatThrownBy(() -> create.create(new CreateInvoiceCommand(ORGANIZATION,
-                data(new ClientId("unknown"), null, InvoiceStatus.PENDING)))).isInstanceOf(ClientNotFoundException.class);
+                data(new ClientId(newId()), null, InvoiceStatus.PENDING)))).isInstanceOf(ClientNotFoundException.class);
         assertThatThrownBy(() -> create.create(new CreateInvoiceCommand(ORGANIZATION,
-                data(CLIENT, new CaseId("unknown"), InvoiceStatus.PENDING)))).isInstanceOf(CaseNotFoundException.class);
+                data(CLIENT, new CaseId(newId()), InvoiceStatus.PENDING)))).isInstanceOf(CaseNotFoundException.class);
 
         assertThat(invoices.all()).isEmpty();
     }
@@ -98,7 +105,7 @@ class InvoiceUseCasesTest {
         InvoiceResponse response = create.create(new CreateInvoiceCommand(ORGANIZATION,
                 data(CLIENT, CASE, InvoiceStatus.PENDING)));
 
-        assertThat(response.caseId()).isEqualTo("case-1");
+        assertThat(response.caseId()).isEqualTo(CASE.value());
     }
 
     @Test
@@ -112,6 +119,15 @@ class InvoiceUseCasesTest {
         assertThatThrownBy(() -> new CreateInvoiceCommand(ORGANIZATION, zero)).isInstanceOf(InvalidDataException.class);
         assertThatThrownBy(() -> new UpdateInvoiceCommand(ORGANIZATION, new InvoiceId("i1"), noDueDate))
                 .isInstanceOf(InvalidDataException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"10000000000", "0.001", "1e-2000000", "1e1000000", "1e2147483647"})
+    @DisplayName("the command rejects an amount that does not fit numeric(12,2)")
+    void amountOutOfRange(String amount) {
+        InvoiceData data = new InvoiceData(CLIENT, null, "x", new BigDecimal(amount), InvoiceStatus.PENDING, NOW);
+
+        assertThatThrownBy(() -> new CreateInvoiceCommand(ORGANIZATION, data)).isInstanceOf(InvalidDataException.class);
     }
 
     @Test
@@ -131,7 +147,7 @@ class InvoiceUseCasesTest {
     @DisplayName("update checks the references before looking for the invoice")
     void updateChecksReferencesFirst() {
         assertThatThrownBy(() -> update.update(new UpdateInvoiceCommand(ORGANIZATION, new InvoiceId("missing"),
-                data(new ClientId("unknown"), null, InvoiceStatus.PENDING)))).isInstanceOf(ClientNotFoundException.class);
+                data(new ClientId(newId()), null, InvoiceStatus.PENDING)))).isInstanceOf(ClientNotFoundException.class);
     }
 
     @Test

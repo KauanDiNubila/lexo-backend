@@ -6,6 +6,7 @@ import app.lexo.application.port.out.UserExistsPort;
 import app.lexo.common.error.ServiceUnavailableException;
 import app.lexo.domain.OrganizationId;
 import app.lexo.domain.UserId;
+import feign.FeignException;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,6 +43,12 @@ class UserDirectoryAdapter implements UserExistsPort, LoadUserContactPort {
     public Optional<UserContact> byId(OrganizationId organizationId, UserId userId) {
         return Optional.ofNullable(client.findUser(userId.value(), organizationId.value()))
                 .map(user -> new UserContact(user.name(), user.email()));
+    }
+
+    @SuppressWarnings("unused")
+    private Optional<UserContact> contactFallback(OrganizationId organizationId, UserId userId,
+                                                  FeignException.NotFound removedUser) {
+        return Optional.empty();
     }
 
     @SuppressWarnings("unused")

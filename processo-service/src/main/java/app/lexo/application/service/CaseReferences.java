@@ -2,6 +2,7 @@ package app.lexo.application.service;
 
 import app.lexo.application.port.out.ClientExistsPort;
 import app.lexo.application.port.out.UserExistsPort;
+import app.lexo.common.reference.ReferenceId;
 import app.lexo.domain.CaseData;
 import app.lexo.domain.ClientNotFoundException;
 import app.lexo.domain.OrganizationId;
@@ -21,11 +22,13 @@ class CaseReferences {
     }
 
     void requireExist(OrganizationId organizationId, CaseData data) {
-        if (!clientExistsPort.exists(organizationId, data.clientId())) {
+        if (!ReferenceId.isWellFormed(data.clientId().value())
+                || !clientExistsPort.exists(organizationId, data.clientId())) {
             throw new ClientNotFoundException();
         }
         UserId responsible = data.responsibleId();
-        if (responsible != null && !userExistsPort.exists(organizationId, responsible)) {
+        if (responsible != null && (!ReferenceId.isWellFormed(responsible.value())
+                || !userExistsPort.exists(organizationId, responsible))) {
             throw new ResponsibleNotFoundException();
         }
     }

@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -16,7 +17,9 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -137,6 +140,25 @@ class InvoiceApiBehaviorTest extends IntegrationTestBase {
         postAs(id, "/api/financeiro", unknownStatus)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("REQUISICAO_INVALIDA"));
+    }
+
+    @Test
+    @DisplayName("an amount that does not fit numeric(12,2) returns 400 before any lookup; the largest one is accepted")
+    void amountLimits() throws Exception {
+        Identity id = Identity.create();
+        String invoiceId = createInvoice(id, newId(), "largest", "9999999999.99", "PENDENTE", in30Days);
+        clearInvocations(clientService);
+
+        for (String amount : List.of("10000000000", "0.001", "1e-2000000", "1e1000000", "1e2147483647")) {
+            Map<String, Object> body = invoiceData(newId(), "x", amount, "PENDENTE", in30Days);
+            postAs(id, "/api/financeiro", body)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error", containsString("Valor deve ter no máximo")));
+            putAs(id, "/api/financeiro/" + invoiceId, body).andExpect(status().isBadRequest());
+        }
+
+        verifyNoInteractions(clientService);
+        assertThat(invoiceOf(id, invoiceId).get("amount").decimalValue()).isEqualByComparingTo("9999999999.99");
     }
 
     @Test
