@@ -4,6 +4,7 @@ import app.lexo.application.port.out.CountUsersPort;
 import app.lexo.application.port.out.DeleteUserPort;
 import app.lexo.application.port.out.ListUsersPort;
 import app.lexo.application.port.out.LoadUserPort;
+import app.lexo.application.port.out.LockUserPort;
 import app.lexo.application.port.out.SaveUserPort;
 import app.lexo.application.port.out.UserExistsPort;
 import app.lexo.domain.EmailAddress;
@@ -11,6 +12,7 @@ import app.lexo.domain.EmailAlreadyInUseException;
 import app.lexo.domain.OrganizationId;
 import app.lexo.domain.User;
 import app.lexo.domain.UserId;
+import jakarta.persistence.EntityManager;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
@@ -20,15 +22,17 @@ import java.util.Optional;
 import java.util.Set;
 
 @Component
-class UserPersistenceAdapter implements SaveUserPort, LoadUserPort, UserExistsPort, ListUsersPort,
-        CountUsersPort, DeleteUserPort {
+class UserPersistenceAdapter implements SaveUserPort, LoadUserPort, LockUserPort, UserExistsPort,
+        ListUsersPort, CountUsersPort, DeleteUserPort {
 
     private static final Set<String> EMAIL_CONSTRAINTS = Set.of("users_email_key", "uq_users_email_lower");
 
     private final SpringDataUserRepository repository;
+    private final EntityManager entityManager;
 
-    UserPersistenceAdapter(SpringDataUserRepository repository) {
+    UserPersistenceAdapter(SpringDataUserRepository repository, EntityManager entityManager) {
         this.repository = repository;
+        this.entityManager = entityManager;
     }
 
     @Override
@@ -71,6 +75,22 @@ class UserPersistenceAdapter implements SaveUserPort, LoadUserPort, UserExistsPo
     @Override
     public Optional<User> inOrganization(OrganizationId organizationId, UserId id) {
         return repository.findByIdAndOrganizationId(id.value(), organizationId.value()).map(UserMapper::toDomain);
+    }
+
+    @Override
+    public Optional<User> lock(UserId id) {
+        return repository.findWithLockById(id.value()).map(this::readAfterLock);
+    }
+
+    @Override
+    public Optional<User> lockInOrganization(OrganizationId organizationId, UserId id) {
+        return repository.findWithLockByIdAndOrganizationId(id.value(), organizationId.value())
+                .map(this::readAfterLock);
+    }
+
+    private User readAfterLock(UserJpaEntity entity) {
+        entityManager.refresh(entity);
+        return UserMapper.toDomain(entity);
     }
 
     @Override

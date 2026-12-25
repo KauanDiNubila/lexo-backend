@@ -4,7 +4,7 @@ import app.lexo.application.port.in.RefreshSessionCommand;
 import app.lexo.application.port.in.RefreshSessionUseCase;
 import app.lexo.application.port.in.SessionResponse;
 import app.lexo.application.port.out.LoadRefreshTokenPort;
-import app.lexo.application.port.out.LoadUserPort;
+import app.lexo.application.port.out.LockUserPort;
 import app.lexo.application.port.out.RevokeUserRefreshTokensPort;
 import app.lexo.application.port.out.SaveRefreshTokenPort;
 import app.lexo.domain.ExpiredRefreshTokenException;
@@ -12,6 +12,7 @@ import app.lexo.domain.InvalidRefreshTokenException;
 import app.lexo.domain.RefreshToken;
 import app.lexo.domain.TokenSecret;
 import app.lexo.domain.User;
+import app.lexo.domain.UserId;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -19,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Optional;
 
 @Service
 @Transactional(noRollbackFor = {InvalidRefreshTokenException.class, ExpiredRefreshTokenException.class})
@@ -29,17 +31,17 @@ class RefreshSessionService implements RefreshSessionUseCase {
     private final LoadRefreshTokenPort loadRefreshTokenPort;
     private final SaveRefreshTokenPort saveRefreshTokenPort;
     private final RevokeUserRefreshTokensPort revokeUserRefreshTokensPort;
-    private final LoadUserPort loadUserPort;
+    private final LockUserPort lockUserPort;
     private final SessionIssuer sessions;
     private final Clock clock;
 
     RefreshSessionService(LoadRefreshTokenPort loadRefreshTokenPort, SaveRefreshTokenPort saveRefreshTokenPort,
-                          RevokeUserRefreshTokensPort revokeUserRefreshTokensPort, LoadUserPort loadUserPort,
+                          RevokeUserRefreshTokensPort revokeUserRefreshTokensPort, LockUserPort lockUserPort,
                           SessionIssuer sessions, Clock clock) {
         this.loadRefreshTokenPort = loadRefreshTokenPort;
         this.saveRefreshTokenPort = saveRefreshTokenPort;
         this.revokeUserRefreshTokensPort = revokeUserRefreshTokensPort;
-        this.loadUserPort = loadUserPort;
+        this.lockUserPort = lockUserPort;
         this.sessions = sessions;
         this.clock = clock;
     }
@@ -50,8 +52,10 @@ class RefreshSessionService implements RefreshSessionUseCase {
         if (raw == null || raw.isBlank()) {
             throw new InvalidRefreshTokenException();
         }
-        RefreshToken current = loadRefreshTokenPort.byHash(TokenSecret.hash(raw))
-                .orElseThrow(InvalidRefreshTokenException::new);
+        String tokenHash = TokenSecret.hash(raw);
+        UserId owner = loadRefreshTokenPort.ownerOf(tokenHash).orElseThrow(InvalidRefreshTokenException::new);
+        Optional<User> user = lockUserPort.lock(owner);
+        RefreshToken current = loadRefreshTokenPort.byHash(tokenHash).orElseThrow(InvalidRefreshTokenException::new);
         Instant now = clock.instant();
 
         if (current.isRevoked()) {
@@ -66,7 +70,6 @@ class RefreshSessionService implements RefreshSessionUseCase {
 
         current.revoke(now);
         saveRefreshTokenPort.save(current);
-        User user = loadUserPort.byId(current.userId()).orElseThrow(InvalidRefreshTokenException::new);
-        return sessions.start(user);
+        return sessions.start(user.orElseThrow(InvalidRefreshTokenException::new));
     }
 }

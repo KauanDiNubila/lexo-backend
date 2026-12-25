@@ -35,6 +35,11 @@ class PasswordResetPersistenceAdapter implements SavePasswordResetPort, LoadPass
     }
 
     @Override
+    public Optional<UserId> ownerByTokenHash(String tokenHash) {
+        return repository.findUserIdByTokenHash(tokenHash).map(UserId::new);
+    }
+
+    @Override
     public void ofUser(UserId userId) {
         repository.deleteByUserId(userId.value());
     }

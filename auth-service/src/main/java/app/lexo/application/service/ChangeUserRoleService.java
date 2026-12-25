@@ -3,7 +3,7 @@ package app.lexo.application.service;
 import app.lexo.application.port.in.ChangeUserRoleCommand;
 import app.lexo.application.port.in.ChangeUserRoleUseCase;
 import app.lexo.application.port.out.AccountEvent;
-import app.lexo.application.port.out.LoadUserPort;
+import app.lexo.application.port.out.LockUserPort;
 import app.lexo.application.port.out.PublishEventPort;
 import app.lexo.application.port.out.SaveUserPort;
 import app.lexo.common.error.InvalidDataException;
@@ -16,14 +16,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class ChangeUserRoleService implements ChangeUserRoleUseCase {
 
-    private final LoadUserPort loadUserPort;
+    private final LockUserPort lockUserPort;
     private final SaveUserPort saveUserPort;
     private final SessionTerminator sessions;
     private final PublishEventPort publishEventPort;
 
-    ChangeUserRoleService(LoadUserPort loadUserPort, SaveUserPort saveUserPort, SessionTerminator sessions,
+    ChangeUserRoleService(LockUserPort lockUserPort, SaveUserPort saveUserPort, SessionTerminator sessions,
                           PublishEventPort publishEventPort) {
-        this.loadUserPort = loadUserPort;
+        this.lockUserPort = lockUserPort;
         this.saveUserPort = saveUserPort;
         this.sessions = sessions;
         this.publishEventPort = publishEventPort;
@@ -34,7 +34,7 @@ class ChangeUserRoleService implements ChangeUserRoleUseCase {
         if (command.targetId().equals(command.actor().userId())) {
             throw new InvalidDataException("Você não pode alterar seu próprio papel");
         }
-        User user = loadUserPort.inOrganization(command.organizationId(), command.targetId())
+        User user = lockUserPort.lockInOrganization(command.organizationId(), command.targetId())
                 .orElseThrow(UserNotFoundException::new);
         user.changeRole(command.role());
         saveUserPort.save(user);

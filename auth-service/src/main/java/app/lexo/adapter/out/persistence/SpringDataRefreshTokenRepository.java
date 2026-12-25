@@ -12,6 +12,9 @@ interface SpringDataRefreshTokenRepository extends JpaRepository<RefreshTokenJpa
 
     Optional<RefreshTokenJpaEntity> findByTokenHash(String tokenHash);
 
+    @Query("select t.userId from RefreshTokenJpaEntity t where t.tokenHash = :tokenHash")
+    Optional<String> findUserIdByTokenHash(@Param("tokenHash") String tokenHash);
+
     @Modifying
     @Query("update RefreshTokenJpaEntity t set t.revokedAt = :now "
             + "where t.userId = :userId and t.revokedAt is null")

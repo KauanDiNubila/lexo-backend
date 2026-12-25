@@ -12,6 +12,7 @@ import app.lexo.application.port.out.LoadOrganizationPort;
 import app.lexo.application.port.out.LoadPasswordResetPort;
 import app.lexo.application.port.out.LoadRefreshTokenPort;
 import app.lexo.application.port.out.LoadUserPort;
+import app.lexo.application.port.out.LockUserPort;
 import app.lexo.application.port.out.PendingInviteExistsPort;
 import app.lexo.application.port.out.RevokeUserRefreshTokensPort;
 import app.lexo.application.port.out.SaveInvitePort;
@@ -37,7 +38,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-class InMemoryAuth implements SaveUserPort, LoadUserPort, UserExistsPort, ListUsersPort, CountUsersPort,
+class InMemoryAuth implements SaveUserPort, LoadUserPort, LockUserPort, UserExistsPort, ListUsersPort, CountUsersPort,
         DeleteUserPort, SaveOrganizationPort, LoadOrganizationPort, SaveRefreshTokenPort, LoadRefreshTokenPort,
         RevokeUserRefreshTokensPort, SaveInvitePort, LoadInvitePort, ListPendingInvitesPort,
         PendingInviteExistsPort, DeleteInvitePort, DeleteExpiredRefreshTokensPort, SavePasswordResetPort,
@@ -84,6 +85,16 @@ class InMemoryAuth implements SaveUserPort, LoadUserPort, UserExistsPort, ListUs
     @Override
     public Optional<User> inOrganization(OrganizationId organizationId, UserId id) {
         return byId(id).filter(user -> user.organizationId().equals(organizationId));
+    }
+
+    @Override
+    public Optional<User> lock(UserId id) {
+        return byId(id);
+    }
+
+    @Override
+    public Optional<User> lockInOrganization(OrganizationId organizationId, UserId id) {
+        return inOrganization(organizationId, id);
     }
 
     @Override
@@ -140,6 +151,11 @@ class InMemoryAuth implements SaveUserPort, LoadUserPort, UserExistsPort, ListUs
         return tokens.values().stream().filter(token -> token.tokenHash().equals(tokenHash)).findFirst()
                 .map(token -> RefreshToken.restore(token.id(), token.userId(), token.tokenHash(),
                         token.expiresAt(), token.revokedAt()));
+    }
+
+    @Override
+    public Optional<UserId> ownerOf(String tokenHash) {
+        return byHash(tokenHash).map(RefreshToken::userId);
     }
 
     @Override
@@ -210,6 +226,11 @@ class InMemoryAuth implements SaveUserPort, LoadUserPort, UserExistsPort, ListUs
     @Override
     public Optional<PasswordReset> byTokenHash(String tokenHash) {
         return passwordResets.values().stream().filter(reset -> reset.tokenHash().equals(tokenHash)).findFirst();
+    }
+
+    @Override
+    public Optional<UserId> ownerByTokenHash(String tokenHash) {
+        return byTokenHash(tokenHash).map(PasswordReset::userId);
     }
 
     @Override

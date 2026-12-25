@@ -1,18 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { api, setAccessToken, clearAccessToken } from "./api";
-
-export type Usuario = {
-  id: string;
-  organizationId: string;
-  role: string;
-  name: string;
-  email: string;
-};
-
-type AuthResponse = {
-  accessToken: string;
-  user: Usuario;
-};
+import { api, clearAccessToken, renovarSessao, setAccessToken, type AuthResponse, type Usuario } from "./api";
 
 type AuthContextType = {
   usuario: Usuario | null;
@@ -41,7 +28,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     async function restaurarSessao() {
       try {
-        const conta = await api.post<AuthResponse>("/api/auth/refresh");
+        const conta = await renovarSessao();
         if (ativo) aplicar(conta);
       } catch {
         if (ativo) setUsuario(null);
