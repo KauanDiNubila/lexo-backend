@@ -37,6 +37,18 @@ class InMemoryAuditEntries implements SaveAuditEntryPort, LoadLatestAuditEntries
                 .toList();
     }
 
+    @Override
+    public List<AuditEntry> latestUntil(OrganizationId organizationId, Instant until, int limit) {
+        return latest(organizationId, Integer.MAX_VALUE).stream()
+                .filter(e -> !e.occurredAt().isAfter(until)).limit(limit).toList();
+    }
+
+    @Override
+    public List<AuditEntry> olderThan(OrganizationId organizationId, AuditEntryId entryId, int limit) {
+        return latest(organizationId, Integer.MAX_VALUE).stream()
+                .dropWhile(e -> !e.id().equals(entryId)).skip(1).limit(limit).toList();
+    }
+
     List<AuditEntry> all() {
         return stored;
     }

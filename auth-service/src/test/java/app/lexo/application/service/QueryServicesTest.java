@@ -43,7 +43,7 @@ class QueryServicesTest {
         h = new AuthHarness();
         account = new AccountQueryService(h.store, h.store, h.store);
         renameOrganization = new RenameOrganizationService(h.store, h.store, h.store);
-        renameProfile = new RenameProfileService(h.store, h.store);
+        renameProfile = new RenameProfileService(h.store, h.store, h.events);
         users = new UserQueryService(h.store, h.store, h.store);
         invites = new InviteQueryService(h.store, h.store, h.store, Fakes.CLOCK);
         organization = h.addOrganization("Escritorio Silva");

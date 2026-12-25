@@ -34,6 +34,11 @@ public record AccountEvent(EventType type, OrganizationId organizationId, String
                 "Removeu " + user.name() + " (" + user.email().value() + ")", actor);
     }
 
+    public static AccountEvent nameChanged(User user, String oldName) {
+        return new AccountEvent(EventType.NAME_CHANGED, user.organizationId(), null, null,
+                "Alterou o próprio nome de " + oldName + " para " + user.name(), new Actor(user.id(), oldName));
+    }
+
     public static AccountEvent passwordChanged(OrganizationId organizationId, Actor actor) {
         return new AccountEvent(EventType.PASSWORD_CHANGED, organizationId, null, null,
                 "Alterou a própria senha", actor);

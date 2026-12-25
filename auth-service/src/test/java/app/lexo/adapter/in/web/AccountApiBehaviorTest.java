@@ -1,6 +1,7 @@
 package app.lexo.adapter.in.web;
 
 import app.lexo.IntegrationTestBase;
+import app.lexo.common.event.DomainEvent;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -140,5 +141,22 @@ class AccountApiBehaviorTest extends IntegrationTestBase {
     @DisplayName("the account endpoint needs authentication")
     void needsAuthentication() throws Exception {
         mvc.perform(get("/api/conta")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("changing the own name is recorded with the old and the new name; saving the same name is not")
+    void renameIsAudited() throws Exception {
+        Account admin = registerAdmin();
+        putAs(admin, "/api/perfil", Map.of("name", admin.name())).andExpect(status().isOk());
+        assertThat(publishedEvents()).isEmpty();
+
+        putAs(admin, "/api/perfil", Map.of("name", "Bruno Colega")).andExpect(status().isOk());
+
+        DomainEvent event = onlyPublishedEvent();
+        assertThat(event.type()).isEqualTo("ALTEROU_NOME");
+        assertThat(event.organizationId()).isEqualTo(admin.orgId());
+        assertThat(event.userId()).isEqualTo(admin.userId());
+        assertThat(event.userName()).isEqualTo("Ana Admin");
+        assertThat(event.description()).isEqualTo("Alterou o próprio nome de Ana Admin para Bruno Colega");
     }
 }
