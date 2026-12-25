@@ -14,6 +14,7 @@ import app.lexo.domain.OrganizationId;
 import app.lexo.domain.UserId;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.support.TransactionOperations;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -46,7 +47,15 @@ class SendDeadlineRemindersServiceTest {
                 lookups.add(user.value());
                 return Optional.ofNullable(contacts.get(user.value()));
             },
-            reminder -> queueUp && sent.add(reminder), deadlines, Clock.fixed(NOW, ZoneOffset.UTC));
+            this::queue, deadlines, TransactionOperations.withoutTransaction(),
+            Clock.fixed(NOW, ZoneOffset.UTC));
+
+    private boolean queue(DeadlineReminder reminder) {
+        if ("broken@firm.com".equals(reminder.recipientEmail())) {
+            throw new IllegalStateException("cannot be queued");
+        }
+        return queueUp && sent.add(reminder);
+    }
 
     private CaseId openCase(String responsible) {
         return cases.save(Case.open(ORGANIZATION, new CaseData(new ClientId("client-1"), "N-" + sent.size(), null,
@@ -134,6 +143,21 @@ class SendDeadlineRemindersServiceTest {
         queueUp = true;
         assertThat(service.sendReminders()).isEqualTo(1);
         assertThat(deadlines.all().get(0).notifiedAt()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("a reminder that fails does not stop the others")
+    void oneFailureDoesNotStopTheOthers() {
+        contacts.put("user-1", new UserContact("Ana", "ana@firm.com"));
+        contacts.put("broken", new UserContact("Bia", "broken@firm.com"));
+        deadlineAt(openCase("broken"), Duration.ofDays(1));
+        deadlineAt(openCase("user-1"), Duration.ofDays(1));
+
+        assertThat(service.sendReminders()).isEqualTo(1);
+
+        assertThat(sent).extracting(DeadlineReminder::recipientEmail).containsExactly("ana@firm.com");
+        assertThat(deadlines.all()).extracting(deadline -> deadline.notifiedAt() != null)
+                .containsExactly(false, true);
     }
 
     @Test

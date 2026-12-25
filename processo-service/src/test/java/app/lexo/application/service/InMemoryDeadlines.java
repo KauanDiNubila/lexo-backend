@@ -4,6 +4,7 @@ import app.lexo.application.port.out.DeleteDeadlinePort;
 import app.lexo.application.port.out.DeleteDeadlinesOfCasePort;
 import app.lexo.application.port.out.LoadDeadlinePort;
 import app.lexo.application.port.out.LoadDeadlinesToRemindPort;
+import app.lexo.application.port.out.MarkDeadlineNotifiedPort;
 import app.lexo.application.port.out.SaveDeadlinePort;
 import app.lexo.domain.CaseId;
 import app.lexo.domain.Deadline;
@@ -19,7 +20,7 @@ import java.util.Map;
 import java.util.Optional;
 
 class InMemoryDeadlines implements SaveDeadlinePort, LoadDeadlinePort, DeleteDeadlinePort,
-        DeleteDeadlinesOfCasePort, LoadDeadlinesToRemindPort {
+        DeleteDeadlinesOfCasePort, LoadDeadlinesToRemindPort, MarkDeadlineNotifiedPort {
 
     private final Map<String, Deadline> deadlines = new LinkedHashMap<>();
     private int sequence;
@@ -58,6 +59,12 @@ class InMemoryDeadlines implements SaveDeadlinePort, LoadDeadlinePort, DeleteDea
                 .filter(deadline -> deadline.status() == DeadlineStatus.PENDING && deadline.notifiedAt() == null
                         && !deadline.data().date().isBefore(from) && !deadline.data().date().isAfter(to))
                 .toList();
+    }
+
+    @Override
+    public void markNotified(Deadline deadline, Instant now) {
+        deadlines.computeIfPresent(deadline.id().value(), (id, current) -> Deadline.restore(current.id(),
+                current.organizationId(), current.data(), current.status(), now));
     }
 
     List<Deadline> all() {

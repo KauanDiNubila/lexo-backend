@@ -68,9 +68,7 @@ class DeadlinePersistenceAdapterIntegrationTest extends IntegrationTestBase {
         OrganizationId organization = newOrganization();
         Deadline saved = saveDeadline(organization, new CaseId("case-1"), Duration.ofDays(2));
         saved.complete();
-        saved.markNotified(NOW);
-
-        save.save(saved);
+        save.save(Deadline.restore(saved.id(), organization, saved.data(), saved.status(), NOW));
 
         Deadline read = load.byId(organization, saved.id()).orElseThrow();
         assertThat(read.status()).isEqualTo(DeadlineStatus.COMPLETED);
@@ -150,8 +148,7 @@ class DeadlinePersistenceAdapterIntegrationTest extends IntegrationTestBase {
         Deadline inside = saveDeadline(organization, caseId, Duration.ofDays(1));
         Deadline outside = saveDeadline(organization, caseId, Duration.ofDays(10));
         Deadline notified = saveDeadline(organization, caseId, Duration.ofDays(2));
-        notified.markNotified(NOW);
-        save.save(notified);
+        save.save(Deadline.restore(notified.id(), organization, notified.data(), notified.status(), NOW));
         Deadline completed = saveDeadline(organization, caseId, Duration.ofDays(2));
         completed.complete();
         save.save(completed);

@@ -46,10 +46,6 @@ public class Deadline {
         this.status = DeadlineStatus.PENDING;
     }
 
-    public void markNotified(Instant now) {
-        this.notifiedAt = now;
-    }
-
     public Optional<RiskLevel> riskAt(Instant now) {
         if (status != DeadlineStatus.PENDING) {
             return Optional.empty();

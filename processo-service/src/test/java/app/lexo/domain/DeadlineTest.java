@@ -68,16 +68,6 @@ class DeadlineTest {
     }
 
     @Test
-    @DisplayName("marking as notified records the moment")
-    void markNotified() {
-        Deadline deadline = Deadline.schedule(ORGANIZATION, data(DeadlineType.DEADLINE, Duration.ofDays(1)));
-
-        deadline.markNotified(NOW);
-
-        assertThat(deadline.notifiedAt()).isEqualTo(NOW);
-    }
-
-    @Test
     @DisplayName("a blank description becomes absent")
     void blankDescription() {
         assertThat(new DeadlineData(new CaseId("c"), "t", DeadlineType.OTHER, NOW, "  ").description()).isNull();

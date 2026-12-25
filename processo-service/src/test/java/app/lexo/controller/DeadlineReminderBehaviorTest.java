@@ -8,18 +8,26 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.test.web.servlet.ResultActions;
 
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.reset;
@@ -178,6 +186,72 @@ class DeadlineReminderBehaviorTest extends IntegrationTestBase {
         assertThat(wasNotified(deadlineId)).isFalse();
         assertThat(runReminders()).isEqualTo(1);
         verifyEmails(address, 2);
+    }
+
+    private void onFirstReminder(Callable<ResultActions> action, int expectedStatus) {
+        AtomicBoolean first = new AtomicBoolean(true);
+        doAnswer(call -> {
+            if (first.compareAndSet(true, false)) {
+                int result = CompletableFuture.supplyAsync(() -> {
+                    try {
+                        return action.call().andReturn().getResponse().getStatus();
+                    } catch (Exception e) {
+                        throw new IllegalStateException(e);
+                    }
+                }).get(20, TimeUnit.SECONDS);
+                assertThat(result).isEqualTo(expectedStatus);
+            }
+            return null;
+        }).when(rabbit).convertAndSend(anyString(), anyString(), any(Object.class));
+    }
+
+    private String deadlineRemindedTo(Identity id, String address, String number) throws Exception {
+        String responsibleId = newId();
+        responsibleWithEmail(responsibleId, address);
+        return createDeadline(id, caseWithResponsible(id, responsibleId, number), "PRAZO", Duration.ofDays(1));
+    }
+
+    @Test
+    @DisplayName("a deadline deleted during the run does not cancel or repeat the reminders of other organizations")
+    void deletedDuringTheRun() throws Exception {
+        String firstAddress = UUID.randomUUID() + "@firm.com";
+        String lastAddress = UUID.randomUUID() + "@firm.com";
+        Identity other = Identity.create();
+        String first = deadlineRemindedTo(Identity.create(), firstAddress, "NT-007");
+        String deleted = deadlineRemindedTo(other, UUID.randomUUID() + "@firm.com", "NT-008");
+        String last = deadlineRemindedTo(Identity.create(), lastAddress, "NT-009");
+        onFirstReminder(() -> deleteAs(other, "/api/agenda/" + deleted), 204);
+
+        runReminders();
+        runReminders();
+
+        verifyEmails(firstAddress, 1);
+        verifyEmails(lastAddress, 1);
+        assertThat(wasNotified(first)).isTrue();
+        assertThat(wasNotified(last)).isTrue();
+    }
+
+    @Test
+    @DisplayName("a deadline moved to a new date during the run keeps the new date and is reminded again")
+    void rescheduledDuringTheRun() throws Exception {
+        Identity id = Identity.create();
+        String address = UUID.randomUUID() + "@firm.com";
+        String responsibleId = newId();
+        responsibleWithEmail(responsibleId, address);
+        String caseId = caseWithResponsible(id, responsibleId, "NT-010");
+        String deadlineId = createDeadline(id, caseId, "PRAZO", Duration.ofDays(1));
+        Instant newDate = Instant.now().plus(Duration.ofDays(2)).truncatedTo(ChronoUnit.SECONDS);
+        onFirstReminder(() -> putAs(id, "/api/agenda/" + deadlineId, Map.of("caseId", caseId, "title", "Moved",
+                "type", "PRAZO", "date", newDate.toString())), 200);
+
+        runReminders();
+
+        assertThat(jdbc.queryForObject("select date from deadlines where id = ?", Timestamp.class, deadlineId)
+                .toInstant()).isEqualTo(newDate);
+        assertThat(wasNotified(deadlineId)).isFalse();
+        runReminders();
+        verifyEmails(address, 2);
+        assertThat(wasNotified(deadlineId)).isTrue();
     }
 
     @Test
