@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, type Pagina } from "../lib/api";
+import { useAuth } from "../lib/auth";
 import { Paginacao } from "../components/Paginacao";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ type Cliente = {
   phone: string | null;
   portalAtivo: boolean;
   portalExpiraEm: string | null;
+  portalCriadoPor: string | null;
   createdAt: string | null;
 };
 
@@ -38,6 +40,8 @@ function AcaoLinha({ tom = "muted", ...props }: React.ComponentProps<"button"> &
 }
 
 export function Clientes() {
+  const { usuario } = useAuth();
+  const podeGerarPortal = usuario?.role !== "SECRETARIA";
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
@@ -200,19 +204,26 @@ Envie para ${c.name} acompanhar o processo.
             <tbody>
               {clientes.map((c) => (
                 <tr key={c.id} className="border-t border-border text-sm">
-                  <td className="px-5 py-3.5 font-semibold">{c.name}</td>
+                  <td className="px-5 py-3.5 font-semibold">
+                    {c.name}
+                    {c.portalAtivo && c.portalCriadoPor && (
+                      <div className="text-xs font-normal text-muted-foreground">Portal criado por {c.portalCriadoPor}</div>
+                    )}
+                  </td>
                   <td className="px-5 py-3.5 text-muted-foreground">{c.document || "—"}</td>
                   <td className="px-5 py-3.5 text-muted-foreground">{c.email || "—"}</td>
                   <td className="px-5 py-3.5 text-muted-foreground">{c.phone || "—"}</td>
                   <td className="px-5 py-3.5 text-right whitespace-nowrap">
                     <div className="flex items-center justify-end gap-3.5">
-                      <AcaoLinha
-                        tom={c.portalAtivo ? "success" : "muted"}
-                        onClick={() => gerarPortal(c)}
-                        title={c.portalAtivo ? "Gerar um link novo (invalida o atual)" : "Gerar o link do portal do cliente"}
-                      >
-                        {c.portalAtivo ? "Novo link" : "Gerar portal"}
-                      </AcaoLinha>
+                      {podeGerarPortal && (
+                        <AcaoLinha
+                          tom={c.portalAtivo ? "success" : "muted"}
+                          onClick={() => gerarPortal(c)}
+                          title={c.portalAtivo ? "Gerar um link novo (invalida o atual)" : "Gerar o link do portal do cliente"}
+                        >
+                          {c.portalAtivo ? "Novo link" : "Gerar portal"}
+                        </AcaoLinha>
+                      )}
                       {c.portalAtivo && (
                         <AcaoLinha onClick={() => revogarPortal(c)} title="Revogar o link do portal">
                           Revogar

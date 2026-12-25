@@ -81,10 +81,27 @@ export function Equipe() {
     }
   }
 
-  async function remover(id: string) {
+  async function remover(u: Usuario) {
     if (!confirm("Remover este usuário?")) return;
-    await api.del(`/api/usuarios/${id}`);
+    await api.del(`/api/usuarios/${u.id}`);
     await carregar(false);
+    await oferecerRevogarPortais(u);
+  }
+
+  async function oferecerRevogarPortais(u: Usuario) {
+    try {
+      const portais = await api.get<{ id: string; name: string }[]>(`/api/clientes/portais?criadoPor=${u.id}`);
+      if (portais.length === 0) return;
+      const nomes = portais.map((p) => p.name).join(", ");
+      const revogar = confirm(
+        `${u.name} criou ${portais.length} link(s) de portal que continuam ativos: ${nomes}.\n\n` +
+          "Revogar agora? Os clientes que usam esses links também perdem o acesso, até receberem um link novo."
+      );
+      if (!revogar) return;
+      await Promise.all(portais.map((p) => api.del(`/api/clientes/${p.id}/portal`)));
+    } catch {
+      alert(`${u.name} foi removido, mas não foi possível revogar os links de portal. Revogue pela tela de clientes.`);
+    }
   }
 
   async function revogar(id: string) {
@@ -154,7 +171,7 @@ export function Equipe() {
                   </td>
                   <td className="px-5 py-3.5 text-right">
                     {u.id !== eu?.id && (
-                      <button onClick={() => remover(u.id)} className="text-[13px] font-medium text-destructive hover:underline">
+                      <button onClick={() => remover(u)} className="text-[13px] font-medium text-destructive hover:underline">
                         Remover
                       </button>
                     )}
