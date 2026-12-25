@@ -1,10 +1,9 @@
 package app.lexo.adapter.in.web;
 
 import app.lexo.application.port.in.AuditEntryResponse;
+import app.lexo.application.port.in.AuditPosition;
 import app.lexo.application.port.in.ListAuditEntriesQuery;
 import app.lexo.common.security.AuthUser;
-import app.lexo.domain.AuditEntryId;
-import app.lexo.domain.OrganizationId;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,13 +28,7 @@ class AuditController {
     @GetMapping
     List<AuditEntryResponse> list(@AuthenticationPrincipal AuthUser me,
                                   @RequestParam(value = "ate", required = false) Instant until,
-                                  @RequestParam(value = "antesDe", required = false) String entryId) {
-        OrganizationId organization = Identity.organization(me);
-        if (entryId != null && !entryId.isBlank()) {
-            return listAuditEntries.olderThan(organization, new AuditEntryId(entryId));
-        }
-        return until == null
-                ? listAuditEntries.latest(organization)
-                : listAuditEntries.latestUntil(organization, until);
+                                  @RequestParam(value = "antesDe", required = false) String lastId) {
+        return listAuditEntries.list(Identity.organization(me), new AuditPosition(until, lastId));
     }
 }

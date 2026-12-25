@@ -9,6 +9,8 @@ type Registro = {
   userId: string | null;
   userName: string;
   action: string;
+  entityType: string | null;
+  entityId: string | null;
   description: string;
   createdAt: string;
 };
@@ -55,6 +57,11 @@ export function HistoricoAuditoria() {
       .catch(() => setEmails(null));
   }, []);
 
+  function carregarAnteriores() {
+    const ultimo = registros[registros.length - 1];
+    carregar(`?ate=${encodeURIComponent(ultimo.createdAt)}&antesDe=${ultimo.id}`, registros);
+  }
+
   function identificacao(r: Registro) {
     if (!r.userId) return null;
     return emails?.get(r.userId) ?? `${emails ? "fora da equipe · " : ""}id ${r.userId}`;
@@ -99,7 +106,12 @@ export function HistoricoAuditoria() {
                       {r.action}
                     </span>
                   </td>
-                  <td style={{ padding: "0.85rem 1.25rem" }}>{r.description}</td>
+                  <td style={{ padding: "0.85rem 1.25rem" }}>
+                    {r.description}
+                    {r.entityType === "USUARIO" && r.entityId && (
+                      <div style={{ fontSize: 12, color: "var(--color-text-muted)" }}>id {r.entityId}</div>
+                    )}
+                  </td>
                   <td style={{ padding: "0.85rem 1.25rem", color: "var(--color-text-muted)" }}>
                     {r.userName}
                     <div style={{ fontSize: 12 }}>{identificacao(r)}</div>
@@ -119,7 +131,7 @@ export function HistoricoAuditoria() {
             variant="outline"
             size="sm"
             disabled={carregando}
-            onClick={() => carregar(`?antesDe=${registros[registros.length - 1].id}`, registros)}
+            onClick={carregarAnteriores}
           >
             {carregando ? "Carregando..." : "Carregar eventos anteriores"}
           </Button>

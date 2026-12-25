@@ -15,7 +15,7 @@ O auditoria-service lê eventos do tópico `lexo.eventos` e grava um registro po
 
 **Registros imutáveis.** `AuditEntry` não tem operação de atualização e o adaptador de persistência só insere. Um id e uma data só existem depois de gravado.
 
-**Leitura.** `AuditEntryQueryService` devolve páginas de 200 entradas do escritório, das mais novas para as mais antigas. `antesDe` continua a partir da última entrada recebida e `ate` começa em uma data, para que muitas entradas novas não escondam as antigas. A resposta traz o `userId`, porque o nome pode ser trocado pela própria pessoa. O tamanho da página é política da aplicação e a ordenação é do adaptador de persistência.
+**Leitura.** `AuditEntryQueryService` devolve páginas de 200 entradas do escritório, das mais novas para as mais antigas. `ate` começa em uma data, e `ate` com `antesDe` (a data e o id da última entrada recebida) busca a página seguinte, para que muitas entradas novas não escondam as antigas. A resposta traz o `userId`, porque o nome pode ser trocado pela própria pessoa. O tamanho da página é política da aplicação e a ordenação é do adaptador de persistência.
 
 ## Consequências
 

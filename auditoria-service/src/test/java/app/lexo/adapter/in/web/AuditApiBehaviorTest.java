@@ -141,7 +141,8 @@ class AuditApiBehaviorTest extends IntegrationTestBase {
             assertThat(page.size()).isEqualTo(request < 2 ? 200 : request == 2 ? 5 : 0);
             page.forEach(entry -> seen.add(entry.get("description").asText()));
             if (!page.isEmpty()) {
-                url = "/api/auditoria?antesDe=" + page.get(page.size() - 1).get("id").asText();
+                JsonNode last = page.get(page.size() - 1);
+                url = "/api/auditoria?ate=" + last.get("createdAt").asText() + "&antesDe=" + last.get("id").asText();
             }
         }
 
@@ -149,21 +150,18 @@ class AuditApiBehaviorTest extends IntegrationTestBase {
     }
 
     @Test
-    @DisplayName("a date jumps over newer entries, and the entry of another organization is not a valid starting point")
+    @DisplayName("a date jumps over newer entries, stays in the organization and is required with the last id")
     void jumpsToADate() throws Exception {
         Identity admin = Identity.create();
         Identity other = Identity.create();
         insertEntry(admin.orgId(), "REMOVEU_USUARIO", "antigo", Instant.parse("2026-01-10T12:00:00Z"));
         insertEntry(other.orgId(), "ACAO", "de outro", Instant.parse("2026-03-01T12:00:00Z"));
         insertMany(admin, 201, Instant.parse("2026-02-01T12:00:00Z"), false);
-        String ofOther = jdbc.queryForObject("select id from audit_logs where organization_id = ?", String.class,
-                other.orgId());
-
         getAs(admin, "/api/auditoria?ate=2026-01-31T23:59:59Z").andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].description").value("antigo"));
-        getAs(admin, "/api/auditoria?antesDe=" + ofOther).andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(0)));
+        getAs(admin, "/api/auditoria?antesDe=qualquer").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Informe a data do último registro junto com o id"));
         getAs(admin, "/api/auditoria?ate=ontem").andExpect(status().isBadRequest());
     }
 }

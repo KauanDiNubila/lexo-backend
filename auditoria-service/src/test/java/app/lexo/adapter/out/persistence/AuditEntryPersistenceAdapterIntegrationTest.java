@@ -1,7 +1,8 @@
 package app.lexo.adapter.out.persistence;
 
 import app.lexo.IntegrationTestBase;
-import app.lexo.application.port.out.LoadLatestAuditEntriesPort;
+import app.lexo.application.port.in.AuditPosition;
+import app.lexo.application.port.out.LoadAuditEntriesPort;
 import app.lexo.application.port.out.SaveAuditEntryPort;
 import app.lexo.domain.AuditEntry;
 import app.lexo.domain.OrganizationId;
@@ -21,7 +22,7 @@ class AuditEntryPersistenceAdapterIntegrationTest extends IntegrationTestBase {
     private SaveAuditEntryPort save;
 
     @Autowired
-    private LoadLatestAuditEntriesPort load;
+    private LoadAuditEntriesPort load;
 
     private OrganizationId newOrganization() {
         return new OrganizationId(UUID.randomUUID().toString());
@@ -55,7 +56,7 @@ class AuditEntryPersistenceAdapterIntegrationTest extends IntegrationTestBase {
         save.save(AuditEntry.register(organization, null, "Sistema", "ALTEROU_PAPEL", null, null, "Papel alterado",
                 OCCURRED_AT));
 
-        AuditEntry read = load.latest(organization, 10).get(0);
+        AuditEntry read = load.newestFirst(organization, AuditPosition.newest(), 10).get(0);
         assertThat(read.userId()).isNull();
         assertThat(read.entityType()).isNull();
         assertThat(read.entityId()).isNull();
@@ -72,9 +73,9 @@ class AuditEntryPersistenceAdapterIntegrationTest extends IntegrationTestBase {
         }
         save.save(AuditEntry.register(other, "u", "Ana", "ACAO", null, null, "de outro", OCCURRED_AT));
 
-        assertThat(load.latest(organization, 3)).extracting(AuditEntry::description)
+        assertThat(load.newestFirst(organization, AuditPosition.newest(), 3)).extracting(AuditEntry::description)
                 .containsExactly("e5", "e4", "e3");
-        assertThat(load.latest(other, 10)).extracting(AuditEntry::description).containsExactly("de outro");
-        assertThat(load.latest(newOrganization(), 10)).isEmpty();
+        assertThat(load.newestFirst(other, AuditPosition.newest(), 10)).extracting(AuditEntry::description).containsExactly("de outro");
+        assertThat(load.newestFirst(newOrganization(), AuditPosition.newest(), 10)).isEmpty();
     }
 }
