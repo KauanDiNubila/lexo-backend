@@ -2,6 +2,7 @@ package app.lexo.adapter.out.cases;
 
 import app.lexo.application.port.out.CaseExistsPort;
 import app.lexo.common.error.ServiceUnavailableException;
+import app.lexo.common.reference.ReferenceId;
 import app.lexo.domain.CaseId;
 import app.lexo.domain.OrganizationId;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
@@ -23,7 +24,8 @@ class CaseExistsAdapter implements CaseExistsPort {
     @Override
     @CircuitBreaker(name = "processo-service", fallbackMethod = "existsFallback")
     public boolean exists(OrganizationId organizationId, CaseId caseId) {
-        return client.caseExists(caseId.value(), organizationId.value()).exists();
+        return ReferenceId.isWellFormed(caseId.value())
+                && client.caseExists(caseId.value(), organizationId.value()).exists();
     }
 
     @SuppressWarnings("unused")

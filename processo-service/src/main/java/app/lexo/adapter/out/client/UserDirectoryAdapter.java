@@ -4,6 +4,7 @@ import app.lexo.application.port.out.LoadUserContactPort;
 import app.lexo.application.port.out.UserContact;
 import app.lexo.application.port.out.UserExistsPort;
 import app.lexo.common.error.ServiceUnavailableException;
+import app.lexo.common.reference.ReferenceId;
 import app.lexo.domain.OrganizationId;
 import app.lexo.domain.UserId;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
@@ -27,7 +28,8 @@ class UserDirectoryAdapter implements UserExistsPort, LoadUserContactPort {
     @Override
     @CircuitBreaker(name = "auth-service", fallbackMethod = "existsFallback")
     public boolean exists(OrganizationId organizationId, UserId userId) {
-        return client.userExists(userId.value(), organizationId.value()).exists();
+        return ReferenceId.isWellFormed(userId.value())
+                && client.userExists(userId.value(), organizationId.value()).exists();
     }
 
     @SuppressWarnings("unused")
