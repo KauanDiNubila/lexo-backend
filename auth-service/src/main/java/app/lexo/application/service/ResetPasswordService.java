@@ -55,9 +55,10 @@ class ResetPasswordService implements ResetPasswordUseCase {
         if (!command.password().equals(command.confirmPassword())) {
             throw new PasswordMismatchException();
         }
-        User user = loadPasswordResetPort.byTokenHash(TokenSecret.hash(command.token()))
-                .filter(reset -> !reset.isExpiredAt(clock.instant()))
-                .flatMap(reset -> lockUserPort.lock(reset.userId()))
+        String tokenHash = TokenSecret.hash(command.token());
+        User user = loadPasswordResetPort.ownerByTokenHash(tokenHash)
+                .flatMap(lockUserPort::lock)
+                .filter(owner -> isUsable(tokenHash))
                 .orElseThrow(() -> new InvalidDataException(ResetPasswordCommand.INVALID_LINK));
 
         user.changePassword(passwordHasher.hash(command.password()));
@@ -66,5 +67,11 @@ class ResetPasswordService implements ResetPasswordUseCase {
         sessions.endAllOf(user.id());
         publishEventPort.publish(AccountEvent.passwordReset(user));
         sendPasswordEmailPort.sendChangedNotice(new PasswordChangedEmail(user.email(), user.name()));
+    }
+
+    private boolean isUsable(String tokenHash) {
+        return loadPasswordResetPort.byTokenHash(tokenHash)
+                .filter(reset -> !reset.isExpiredAt(clock.instant()))
+                .isPresent();
     }
 }

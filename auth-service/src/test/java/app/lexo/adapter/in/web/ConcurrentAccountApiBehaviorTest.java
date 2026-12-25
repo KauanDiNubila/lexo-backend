@@ -4,6 +4,7 @@ import app.lexo.IntegrationTestBase;
 import app.lexo.application.port.out.IssueAccessTokenPort;
 import app.lexo.application.port.out.PasswordHasher;
 import app.lexo.application.port.out.SaveUserPort;
+import app.lexo.domain.TokenSecret;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,8 +14,11 @@ import org.mockito.invocation.InvocationOnMock;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
@@ -264,6 +268,31 @@ class ConcurrentAccountApiBehaviorTest extends IntegrationTestBase {
             assertThat(List.of(uses.get(0).get(LIMIT_SECONDS, TimeUnit.SECONDS),
                     uses.get(1).get(LIMIT_SECONDS, TimeUnit.SECONDS))).containsExactlyInAnyOrder(200, 401);
             assertThat(liveSessions(account)).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("one reset link used twice at the same time changes the password once")
+    void sameResetLinkTwice() throws Exception {
+        for (int round = 0; round < 5; round++) {
+            Account account = registerAdmin();
+            String token = TokenSecret.generate();
+            jdbc.update("insert into password_resets (id, user_id, token_hash, expires_at) values (?, ?, ?, ?)",
+                    UUID.randomUUID().toString(), account.userId(), TokenSecret.hash(token),
+                    Timestamp.from(Instant.now().plusSeconds(3600)));
+            CyclicBarrier together = new CyclicBarrier(2);
+            List<Future<Integer>> uses = Stream.of("senha-nova-aaa", "senha-nova-bbb").map(password -> pool.submit(() -> {
+                together.await(LIMIT_SECONDS, TimeUnit.SECONDS);
+                return postPublic("/api/auth/senha/redefinir", Map.of("token", token, "password", password,
+                        "confirmPassword", password)).andReturn().getResponse().getStatus();
+            })).toList();
+
+            int first = uses.get(0).get(LIMIT_SECONDS, TimeUnit.SECONDS);
+            int second = uses.get(1).get(LIMIT_SECONDS, TimeUnit.SECONDS);
+
+            assertThat(List.of(first, second)).containsExactlyInAnyOrder(204, 400);
+            assertThat(passwordEncoder.matches(first == 204 ? "senha-nova-aaa" : "senha-nova-bbb",
+                    (String) userColumn(account, "password_hash"))).isTrue();
         }
     }
 }

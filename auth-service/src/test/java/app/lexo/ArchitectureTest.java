@@ -1,10 +1,15 @@
 package app.lexo;
 
+import app.lexo.application.port.out.LoadUserPort;
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Set;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
@@ -40,6 +45,17 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule nothingOutsideAdaptersDependsOnThem = noClasses().that().resideOutsideOfPackage("..adapter..")
             .should().dependOnClassesThat().resideInAPackage("..adapter..");
+
+    @ArchTest
+    static final ArchRule userChangesLockTheUserFirst = noClasses().that().resideInAPackage("..application.service..")
+            .and(DescribedPredicate.describe("change users or end sessions", ArchitectureTest::changesUsers))
+            .should().dependOnClassesThat().areAssignableTo(LoadUserPort.class);
+
+    private static boolean changesUsers(JavaClass type) {
+        return type.getDirectDependenciesFromSelf().stream()
+                .map(dependency -> dependency.getTargetClass().getSimpleName())
+                .anyMatch(Set.of("SaveUserPort", "DeleteUserPort", "SessionTerminator")::contains);
+    }
 
     @ArchTest
     static final ArchRule transactionOnlyInUseCases = noClasses().that().resideOutsideOfPackage("..application.service..")

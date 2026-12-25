@@ -229,6 +229,11 @@ class InMemoryAuth implements SaveUserPort, LoadUserPort, LockUserPort, UserExis
     }
 
     @Override
+    public Optional<UserId> ownerByTokenHash(String tokenHash) {
+        return byTokenHash(tokenHash).map(PasswordReset::userId);
+    }
+
+    @Override
     public void ofUser(UserId userId) {
         passwordResets.values().removeIf(reset -> reset.userId().equals(userId));
     }
