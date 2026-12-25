@@ -6,6 +6,7 @@ import app.lexo.application.port.out.ListUsersPort;
 import app.lexo.application.port.out.LoadUserPort;
 import app.lexo.application.port.out.LockUserPort;
 import app.lexo.application.port.out.SaveUserPort;
+import app.lexo.application.port.out.UseTwoFactorStepPort;
 import app.lexo.application.port.out.UserExistsPort;
 import app.lexo.domain.EmailAddress;
 import app.lexo.domain.EmailAlreadyInUseException;
@@ -23,7 +24,7 @@ import java.util.Set;
 
 @Component
 class UserPersistenceAdapter implements SaveUserPort, LoadUserPort, LockUserPort, UserExistsPort,
-        ListUsersPort, CountUsersPort, DeleteUserPort {
+        ListUsersPort, CountUsersPort, DeleteUserPort, UseTwoFactorStepPort {
 
     private static final Set<String> EMAIL_CONSTRAINTS = Set.of("users_email_key", "uq_users_email_lower");
 
@@ -91,6 +92,11 @@ class UserPersistenceAdapter implements SaveUserPort, LoadUserPort, LockUserPort
     private User readAfterLock(UserJpaEntity entity) {
         entityManager.refresh(entity);
         return UserMapper.toDomain(entity);
+    }
+
+    @Override
+    public boolean use(UserId userId, long step) {
+        return repository.useTotpStep(userId.value(), step) > 0;
     }
 
     @Override

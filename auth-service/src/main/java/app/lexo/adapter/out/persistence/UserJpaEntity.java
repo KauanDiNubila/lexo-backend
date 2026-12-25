@@ -34,4 +34,7 @@ class UserJpaEntity extends BaseEntity {
     boolean totpEnabled;
 
     String totpPendingSecret;
+
+    @Column(insertable = false, updatable = false)
+    Long totpLastStep;
 }

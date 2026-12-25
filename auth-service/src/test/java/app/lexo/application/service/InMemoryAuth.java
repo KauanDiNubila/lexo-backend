@@ -5,6 +5,7 @@ import app.lexo.application.port.out.DeleteExpiredRefreshTokensPort;
 import app.lexo.application.port.out.DeleteInvitePort;
 import app.lexo.application.port.out.DeletePasswordResetsPort;
 import app.lexo.application.port.out.DeleteUserPort;
+import app.lexo.application.port.out.EndSessionsPort;
 import app.lexo.application.port.out.ListPendingInvitesPort;
 import app.lexo.application.port.out.ListUsersPort;
 import app.lexo.application.port.out.LoadInvitePort;
@@ -14,12 +15,12 @@ import app.lexo.application.port.out.LoadRefreshTokenPort;
 import app.lexo.application.port.out.LoadUserPort;
 import app.lexo.application.port.out.LockUserPort;
 import app.lexo.application.port.out.PendingInviteExistsPort;
-import app.lexo.application.port.out.RevokeUserRefreshTokensPort;
 import app.lexo.application.port.out.SaveInvitePort;
 import app.lexo.application.port.out.SaveOrganizationPort;
 import app.lexo.application.port.out.SavePasswordResetPort;
 import app.lexo.application.port.out.SaveRefreshTokenPort;
 import app.lexo.application.port.out.SaveUserPort;
+import app.lexo.application.port.out.UseTwoFactorStepPort;
 import app.lexo.application.port.out.UserExistsPort;
 import app.lexo.domain.EmailAddress;
 import app.lexo.domain.InviteId;
@@ -33,6 +34,7 @@ import app.lexo.domain.UserInvite;
 
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,9 +42,9 @@ import java.util.Optional;
 
 class InMemoryAuth implements SaveUserPort, LoadUserPort, LockUserPort, UserExistsPort, ListUsersPort, CountUsersPort,
         DeleteUserPort, SaveOrganizationPort, LoadOrganizationPort, SaveRefreshTokenPort, LoadRefreshTokenPort,
-        RevokeUserRefreshTokensPort, SaveInvitePort, LoadInvitePort, ListPendingInvitesPort,
+        EndSessionsPort, SaveInvitePort, LoadInvitePort, ListPendingInvitesPort,
         PendingInviteExistsPort, DeleteInvitePort, DeleteExpiredRefreshTokensPort, SavePasswordResetPort,
-        LoadPasswordResetPort, DeletePasswordResetsPort {
+        LoadPasswordResetPort, DeletePasswordResetsPort, UseTwoFactorStepPort {
 
     static final Instant CREATED = Instant.parse("2026-01-01T00:00:00Z");
 
@@ -51,6 +53,7 @@ class InMemoryAuth implements SaveUserPort, LoadUserPort, LockUserPort, UserExis
     final Map<String, RefreshToken> tokens = new LinkedHashMap<>();
     final Map<String, UserInvite> invites = new LinkedHashMap<>();
     final Map<String, PasswordReset> passwordResets = new LinkedHashMap<>();
+    private final Map<String, Long> lastTwoFactorSteps = new HashMap<>();
     private int sequence;
 
     private String nextId(String prefix) {
@@ -95,6 +98,16 @@ class InMemoryAuth implements SaveUserPort, LoadUserPort, LockUserPort, UserExis
     @Override
     public Optional<User> lockInOrganization(OrganizationId organizationId, UserId id) {
         return inOrganization(organizationId, id);
+    }
+
+    @Override
+    public boolean use(UserId userId, long step) {
+        Long last = lastTwoFactorSteps.get(userId.value());
+        if (last != null && step <= last) {
+            return false;
+        }
+        lastTwoFactorSteps.put(userId.value(), step);
+        return true;
     }
 
     @Override
@@ -159,15 +172,15 @@ class InMemoryAuth implements SaveUserPort, LoadUserPort, LockUserPort, UserExis
     }
 
     @Override
-    public int revokeAll(UserId userId, Instant now) {
-        int revoked = 0;
-        for (RefreshToken token : tokens.values()) {
-            if (token.userId().equals(userId) && !token.isRevoked()) {
-                token.revoke(now);
-                revoked++;
-            }
-        }
-        return revoked;
+    public void end(RefreshToken token) {
+        tokens.remove(token.id());
+    }
+
+    @Override
+    public int endAllOf(UserId userId) {
+        int before = tokens.size();
+        tokens.values().removeIf(token -> token.userId().equals(userId));
+        return before - tokens.size();
     }
 
     @Override

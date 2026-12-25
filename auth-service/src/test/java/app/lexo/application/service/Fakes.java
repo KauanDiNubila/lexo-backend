@@ -12,7 +12,9 @@ import app.lexo.application.port.out.RevokeAccessTokensPort;
 import app.lexo.application.port.out.SecretCipherPort;
 import app.lexo.application.port.out.SendInviteEmailPort;
 import app.lexo.application.port.out.SendPasswordEmailPort;
+import app.lexo.application.port.out.SendTwoFactorEmailPort;
 import app.lexo.application.port.out.TotpPort;
+import app.lexo.application.port.out.TwoFactorChangedEmail;
 import app.lexo.common.error.ServiceUnavailableException;
 import app.lexo.domain.EmailAddress;
 import app.lexo.domain.User;
@@ -27,6 +29,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalLong;
 
 final class Fakes {
 
@@ -82,6 +85,7 @@ final class Fakes {
         static final String VALID_CODE = "123456";
 
         int generated;
+        long step = 1;
 
         @Override
         public String generateSecret() {
@@ -89,8 +93,8 @@ final class Fakes {
         }
 
         @Override
-        public boolean verify(String secret, String code) {
-            return VALID_CODE.equals(code);
+        public OptionalLong matchingStep(String secret, String code) {
+            return VALID_CODE.equals(code) ? OptionalLong.of(step) : OptionalLong.empty();
         }
 
         @Override
@@ -167,6 +171,16 @@ final class Fakes {
 
         @Override
         public void sendChangedNotice(PasswordChangedEmail email) {
+            notices.add(email);
+        }
+    }
+
+    static class TwoFactorEmails implements SendTwoFactorEmailPort {
+
+        final List<TwoFactorChangedEmail> notices = new ArrayList<>();
+
+        @Override
+        public void sendChangedNotice(TwoFactorChangedEmail email) {
             notices.add(email);
         }
     }

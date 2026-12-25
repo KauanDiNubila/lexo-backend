@@ -217,6 +217,11 @@ public abstract class IntegrationTestBase {
         return new DefaultCodeGenerator().generate(secret, counter);
     }
 
+    protected String nextTotpCodeFor(String secret) throws Exception {
+        long counter = Math.floorDiv(new SystemTimeProvider().getTime(), 30L);
+        return new DefaultCodeGenerator().generate(secret, counter + 1);
+    }
+
     protected String wrongTotpCode(String secret) throws Exception {
         long counter = Math.floorDiv(new SystemTimeProvider().getTime(), 30L);
         DefaultCodeGenerator generator = new DefaultCodeGenerator();

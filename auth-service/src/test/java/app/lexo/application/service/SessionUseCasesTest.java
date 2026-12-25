@@ -43,9 +43,9 @@ class SessionUseCasesTest {
     void wire() {
         h = new AuthHarness();
         register = new RegisterOrganizationService(h.store, h.store, h.store, h.hasher, h.sessions, Fakes.CLOCK);
-        login = new LoginService(h.store, h.store, h.attempts, h.hasher, h.cipher, h.totp, h.sessions);
-        refresh = new RefreshSessionService(h.store, h.store, h.store, h.store, h.sessions, Fakes.CLOCK);
-        logout = new LogoutService(h.store, h.store, Fakes.CLOCK);
+        login = new LoginService(h.store, h.store, h.attempts, h.hasher, h.twoFactorCheck, h.sessions);
+        refresh = new RefreshSessionService(h.store, h.store, h.terminator, h.store, h.sessions, Fakes.CLOCK);
+        logout = new LogoutService(h.store, h.store, h.store, h.terminator);
     }
 
     private RegisterOrganizationCommand registration(String email, String password, String confirmation) {
@@ -349,7 +349,7 @@ class SessionUseCasesTest {
         assertThatThrownBy(() -> refresh.refresh(new RefreshSessionCommand(first)))
                 .isInstanceOf(InvalidRefreshTokenException.class);
 
-        assertThat(h.store.tokens.values()).allMatch(RefreshToken::isRevoked);
+        assertThat(h.store.tokens).isEmpty();
         assertThatThrownBy(() -> refresh.refresh(new RefreshSessionCommand(second)))
                 .isInstanceOf(InvalidRefreshTokenException.class);
     }
@@ -368,15 +368,15 @@ class SessionUseCasesTest {
     }
 
     @Test
-    @DisplayName("logout revokes only the presented token")
-    void logoutRevokesThePresentedToken() {
+    @DisplayName("logout ends only the session of the presented token")
+    void logoutEndsThePresentedSession() {
         User user = h.addUser(h.addOrganization("Escritorio").id(), "Ana", EMAIL.value(), Role.ADVOGADO);
         String first = sessionFor(user);
         String other = sessionFor(user);
 
         logout.logout(new LogoutCommand(first));
 
-        assertThat(h.store.byHash(TokenSecret.hash(first)).orElseThrow().isRevoked()).isTrue();
+        assertThat(h.store.byHash(TokenSecret.hash(first))).isEmpty();
         assertThat(h.store.byHash(TokenSecret.hash(other)).orElseThrow().isRevoked()).isFalse();
     }
 

@@ -1,8 +1,8 @@
 package app.lexo.adapter.out.persistence;
 
 import app.lexo.application.port.out.DeleteExpiredRefreshTokensPort;
+import app.lexo.application.port.out.EndSessionsPort;
 import app.lexo.application.port.out.LoadRefreshTokenPort;
-import app.lexo.application.port.out.RevokeUserRefreshTokensPort;
 import app.lexo.application.port.out.SaveRefreshTokenPort;
 import app.lexo.domain.RefreshToken;
 import app.lexo.domain.UserId;
@@ -13,7 +13,7 @@ import java.util.Optional;
 
 @Component
 class RefreshTokenPersistenceAdapter implements SaveRefreshTokenPort, LoadRefreshTokenPort,
-        RevokeUserRefreshTokensPort, DeleteExpiredRefreshTokensPort {
+        EndSessionsPort, DeleteExpiredRefreshTokensPort {
 
     private final SpringDataRefreshTokenRepository repository;
 
@@ -45,8 +45,13 @@ class RefreshTokenPersistenceAdapter implements SaveRefreshTokenPort, LoadRefres
     }
 
     @Override
-    public int revokeAll(UserId userId, Instant now) {
-        return repository.revokeAllOfUser(userId.value(), now);
+    public void end(RefreshToken token) {
+        repository.deleteById(token.id());
+    }
+
+    @Override
+    public int endAllOf(UserId userId) {
+        return repository.deleteAllOfUser(userId.value());
     }
 
     @Override

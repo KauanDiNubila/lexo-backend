@@ -4,6 +4,7 @@ import app.lexo.application.port.in.ChangePasswordCommand;
 import app.lexo.application.port.in.ChangePasswordUseCase;
 import app.lexo.application.port.out.AccountEvent;
 import app.lexo.application.port.out.AttemptCounterPort;
+import app.lexo.application.port.out.DeletePasswordResetsPort;
 import app.lexo.application.port.out.LockUserPort;
 import app.lexo.application.port.out.PasswordChangedEmail;
 import app.lexo.application.port.out.PasswordHasher;
@@ -29,17 +30,20 @@ class ChangePasswordService implements ChangePasswordUseCase {
 
     private final LockUserPort lockUserPort;
     private final SaveUserPort saveUserPort;
+    private final DeletePasswordResetsPort deletePasswordResetsPort;
     private final AttemptCounterPort attemptCounterPort;
     private final PasswordHasher passwordHasher;
     private final SessionTerminator sessions;
     private final PublishEventPort publishEventPort;
     private final SendPasswordEmailPort sendPasswordEmailPort;
 
-    ChangePasswordService(LockUserPort lockUserPort, SaveUserPort saveUserPort, AttemptCounterPort attemptCounterPort,
+    ChangePasswordService(LockUserPort lockUserPort, SaveUserPort saveUserPort,
+                          DeletePasswordResetsPort deletePasswordResetsPort, AttemptCounterPort attemptCounterPort,
                           PasswordHasher passwordHasher, SessionTerminator sessions,
                           PublishEventPort publishEventPort, SendPasswordEmailPort sendPasswordEmailPort) {
         this.lockUserPort = lockUserPort;
         this.saveUserPort = saveUserPort;
+        this.deletePasswordResetsPort = deletePasswordResetsPort;
         this.attemptCounterPort = attemptCounterPort;
         this.passwordHasher = passwordHasher;
         this.sessions = sessions;
@@ -67,6 +71,7 @@ class ChangePasswordService implements ChangePasswordUseCase {
 
         user.changePassword(passwordHasher.hash(command.newPassword()));
         saveUserPort.save(user);
+        deletePasswordResetsPort.ofUser(user.id());
         attemptCounterPort.reset(attemptsKey);
         sessions.endAllOf(user.id());
         publishEventPort.publish(AccountEvent.passwordChanged(command.organizationId(), command.actor()));

@@ -28,8 +28,20 @@ class TotpLibraryAdapterTest {
     void acceptsTheCurrentCode() throws Exception {
         String secret = adapter.generateSecret();
 
-        assertThat(adapter.verify(secret, currentCode(secret))).isTrue();
-        assertThat(adapter.verify(secret, "  " + currentCode(secret) + " ")).isTrue();
+        assertThat(adapter.matchingStep(secret, currentCode(secret))).isPresent();
+        assertThat(adapter.matchingStep(secret, "  " + currentCode(secret) + " ")).isPresent();
+    }
+
+    @Test
+    @DisplayName("tells which step a code belongs to, accepting one step before and one after")
+    void tellsTheStep() throws Exception {
+        String secret = adapter.generateSecret();
+        long current = Math.floorDiv(new SystemTimeProvider().getTime(), 30L);
+        DefaultCodeGenerator generator = new DefaultCodeGenerator();
+
+        assertThat(adapter.matchingStep(secret, generator.generate(secret, current))).hasValue(current);
+        assertThat(adapter.matchingStep(secret, generator.generate(secret, current + 1))).hasValue(current + 1);
+        assertThat(adapter.matchingStep(secret, generator.generate(secret, current - 5))).isEmpty();
     }
 
     @Test
@@ -38,10 +50,10 @@ class TotpLibraryAdapterTest {
         String secret = adapter.generateSecret();
         String otherSecret = adapter.generateSecret();
 
-        assertThat(adapter.verify(secret, currentCode(otherSecret))).isFalse();
-        assertThat(adapter.verify(secret, "abc")).isFalse();
-        assertThat(adapter.verify(null, "123456")).isFalse();
-        assertThat(adapter.verify(secret, null)).isFalse();
+        assertThat(adapter.matchingStep(secret, currentCode(otherSecret))).isEmpty();
+        assertThat(adapter.matchingStep(secret, "abc")).isEmpty();
+        assertThat(adapter.matchingStep(null, "123456")).isEmpty();
+        assertThat(adapter.matchingStep(secret, null)).isEmpty();
     }
 
     @Test
