@@ -47,7 +47,7 @@ class PasswordUseCasesTest {
                 Fakes.CLOCK);
         reset = new ResetPasswordService(h.store, h.store, h.store, h.store, h.hasher, h.terminator, h.events,
                 h.passwordEmails, Fakes.CLOCK);
-        change = new ChangePasswordService(h.store, h.store, h.attempts, h.hasher, h.terminator, h.events,
+        change = new ChangePasswordService(h.store, h.store, h.store, h.attempts, h.hasher, h.terminator, h.events,
                 h.passwordEmails);
         organization = h.addOrganization("Escritorio");
         user = h.addUser(organization.id(), "Ana", EMAIL, Role.ADVOGADO);

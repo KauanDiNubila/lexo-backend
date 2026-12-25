@@ -3,13 +3,19 @@ package app.lexo.adapter.in.web;
 import app.lexo.IntegrationTestBase;
 import app.lexo.common.email.EmailTask;
 import app.lexo.common.email.RabbitConfig;
+import app.lexo.domain.TokenSecret;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
 import org.springframework.data.redis.core.script.RedisScript;
+import org.springframework.test.web.servlet.ResultActions;
 
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -23,14 +29,26 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @DisplayName("Second factor, logout and reset links against someone who holds a session, a code or a link")
 class SessionRecoveryApiBehaviorTest extends IntegrationTestBase {
 
+    private static final String NEW_PASSWORD = "outra-senha-456";
+
     private Map<String, Object> userRow(Account account) {
         return jdbc.queryForMap("select * from users where id = ?", account.userId());
+    }
+
+    private int liveSessions(Account account) {
+        return jdbc.queryForObject("select count(*) from refresh_tokens where user_id = ? and revoked_at is null",
+                Integer.class, account.userId());
+    }
+
+    private ResultActions logoutWith(String refreshToken) throws Exception {
+        return mvc.perform(post("/api/auth/logout").cookie(new Cookie(REFRESH_COOKIE, refreshToken)));
     }
 
     private void verifyNotice(Account account, String type) {
@@ -122,5 +140,45 @@ class SessionRecoveryApiBehaviorTest extends IntegrationTestBase {
                 .andExpect(status().isTooManyRequests());
 
         assertThat(userRow(account).get("totp_enabled")).isEqualTo(true);
+    }
+
+    @Test
+    @DisplayName("signing out with a token that was already used ends the session that continued from it")
+    void logoutDetectsReuse() throws Exception {
+        Account account = registerAdmin();
+        Cookie continued = refreshWith(account.refreshToken()).andReturn().getResponse().getCookie(REFRESH_COOKIE);
+
+        logoutWith(account.refreshToken()).andExpect(status().isNoContent());
+
+        assertThat(liveSessions(account)).isZero();
+        refreshWith(continued.getValue()).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("a normal sign out ends only its own session")
+    void logoutKeepsOtherDevices() throws Exception {
+        Account account = registerAdmin();
+        login(account.email(), PASSWORD, null).andExpect(status().isOk());
+
+        logoutWith(account.refreshToken()).andExpect(status().isNoContent());
+
+        assertThat(liveSessions(account)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("a reset link issued before the password was changed no longer works")
+    void passwordChangeCancelsResetLinks() throws Exception {
+        Account account = registerAdmin();
+        String token = TokenSecret.generate();
+        jdbc.update("insert into password_resets (id, user_id, token_hash, expires_at) values (?, ?, ?, ?)",
+                UUID.randomUUID().toString(), account.userId(), TokenSecret.hash(token),
+                Timestamp.from(Instant.now().plusSeconds(3600)));
+
+        putAs(account, "/api/conta/senha", Map.of("currentPassword", PASSWORD, "newPassword", NEW_PASSWORD,
+                "confirmPassword", NEW_PASSWORD)).andExpect(status().isNoContent());
+
+        postPublic("/api/auth/senha/redefinir", Map.of("token", token, "password", "senha-do-link-789",
+                "confirmPassword", "senha-do-link-789")).andExpect(status().isBadRequest());
+        login(account.email(), NEW_PASSWORD, null).andExpect(status().isOk());
     }
 }

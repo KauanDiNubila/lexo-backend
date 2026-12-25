@@ -44,8 +44,8 @@ class SessionUseCasesTest {
         h = new AuthHarness();
         register = new RegisterOrganizationService(h.store, h.store, h.store, h.hasher, h.sessions, Fakes.CLOCK);
         login = new LoginService(h.store, h.store, h.attempts, h.hasher, h.twoFactorCheck, h.sessions);
-        refresh = new RefreshSessionService(h.store, h.store, h.store, h.store, h.sessions, Fakes.CLOCK);
-        logout = new LogoutService(h.store, h.store, Fakes.CLOCK);
+        refresh = new RefreshSessionService(h.store, h.store, h.terminator, h.store, h.sessions, Fakes.CLOCK);
+        logout = new LogoutService(h.store, h.store, h.store, h.terminator, Fakes.CLOCK);
     }
 
     private RegisterOrganizationCommand registration(String email, String password, String confirmation) {
