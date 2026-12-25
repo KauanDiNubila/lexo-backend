@@ -17,6 +17,7 @@ import app.lexo.common.web.SortOrder;
 import app.lexo.domain.Case;
 import app.lexo.domain.CaseData;
 import app.lexo.domain.CaseFilter;
+import app.lexo.domain.CaseId;
 import app.lexo.domain.CaseStatus;
 import app.lexo.domain.DuplicateCaseNumberException;
 import app.lexo.domain.ClientId;
@@ -27,9 +28,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -176,5 +179,18 @@ class CasePersistenceAdapterIntegrationTest extends IntegrationTestBase {
                 .containsExactly("O-002", "O-001");
         assertThat(ofClient.ofClient(newOrganization(), client)).isEmpty();
         assertThat(byIds.byIds(List.of(first.id(), second.id()))).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("looks up more ids than one statement accepts")
+    void moreIdsThanOneStatementAccepts() throws Exception {
+        OrganizationId organization = newOrganization();
+        Case first = saveCase(organization, new ClientId("c-1"), "M-001", null, CaseStatus.ACTIVE);
+        Case last = saveCase(organization, new ClientId("c-1"), "M-002", null, CaseStatus.ACTIVE);
+        List<CaseId> ids = new ArrayList<>(IntStream.range(0, 65_536).mapToObj(i -> new CaseId("missing-" + i)).toList());
+        ids.add(0, first.id());
+        ids.add(last.id());
+
+        assertThat(byIds.byIds(ids)).extracting(Case::id).containsExactlyInAnyOrder(first.id(), last.id());
     }
 }

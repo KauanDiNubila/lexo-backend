@@ -20,7 +20,7 @@ O processo-service foi o segundo serviço migrado e trouxe três casos que os se
 ## Consequências
 
 - Os próximos jobs agendados repetem o formato: adaptador de entrada fino, caso de uso, porta de janela.
-- O lembrete ainda faz chamadas remotas (usuário e fila de e-mail) dentro da transação do caso de uso. Isso já era assim e é dívida da Onda 5 (outbox).
+- O lembrete não abre uma transação para a execução inteira. Cada prazo tem uma transação curta que o marca como notificado e depois põe o e-mail na fila, e desfaz a marca se a fila recusar. A falha de um prazo não interrompe os outros. Se a confirmação falhar depois do envio, o lembrete pode se repetir na próxima execução. Isso segue como dívida da Onda 5 (outbox).
 - Regras que dependem de tempo no domínio recebem o instante por parâmetro, nunca chamam o relógio.
 
 ## Referências

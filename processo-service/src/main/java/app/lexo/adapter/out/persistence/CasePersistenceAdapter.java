@@ -26,6 +26,7 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,6 +39,7 @@ class CasePersistenceAdapter implements SaveCasePort, LoadCasePort, CaseExistsPo
 
     private static final String OPTIONS_CACHE = "processos-opcoes-v2";
     private static final String NUMBER_CONSTRAINT = "uq_case_org_number";
+    private static final int LOOKUP_BATCH = 1000;
 
     private final SpringDataCaseRepository repository;
 
@@ -122,7 +124,12 @@ class CasePersistenceAdapter implements SaveCasePort, LoadCasePort, CaseExistsPo
 
     @Override
     public List<Case> byIds(Collection<CaseId> caseIds) {
-        return repository.findAllById(caseIds.stream().map(CaseId::value).toList()).stream()
-                .map(CaseMapper::toDomain).toList();
+        List<String> ids = caseIds.stream().map(CaseId::value).toList();
+        List<Case> found = new ArrayList<>();
+        for (int start = 0; start < ids.size(); start += LOOKUP_BATCH) {
+            repository.findAllById(ids.subList(start, Math.min(start + LOOKUP_BATCH, ids.size())))
+                    .forEach(entity -> found.add(CaseMapper.toDomain(entity)));
+        }
+        return found;
     }
 }

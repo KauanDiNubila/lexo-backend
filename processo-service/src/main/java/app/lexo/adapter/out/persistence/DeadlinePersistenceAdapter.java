@@ -6,6 +6,7 @@ import app.lexo.application.port.out.ListDeadlinesPort;
 import app.lexo.application.port.out.LoadDeadlinePort;
 import app.lexo.application.port.out.LoadDeadlinesOfCasesPort;
 import app.lexo.application.port.out.LoadDeadlinesToRemindPort;
+import app.lexo.application.port.out.MarkDeadlineNotifiedPort;
 import app.lexo.application.port.out.PendingDeadlinesPort;
 import app.lexo.application.port.out.SaveDeadlinePort;
 import app.lexo.common.web.PageParams;
@@ -29,7 +30,7 @@ import java.util.Optional;
 @Component
 class DeadlinePersistenceAdapter implements SaveDeadlinePort, LoadDeadlinePort, DeleteDeadlinePort,
         ListDeadlinesPort, PendingDeadlinesPort, DeleteDeadlinesOfCasePort, LoadDeadlinesToRemindPort,
-        LoadDeadlinesOfCasesPort {
+        LoadDeadlinesOfCasesPort, MarkDeadlineNotifiedPort {
 
     private final SpringDataDeadlineRepository repository;
 
@@ -96,6 +97,12 @@ class DeadlinePersistenceAdapter implements SaveDeadlinePort, LoadDeadlinePort, 
     public List<Deadline> pendingNotNotifiedBetween(Instant from, Instant to) {
         return repository.findByStatusAndNotifiedAtIsNullAndDateBetween(DeadlineStatus.PENDING, from, to).stream()
                 .map(DeadlineMapper::toDomain).toList();
+    }
+
+    @Override
+    public boolean markNotified(Deadline deadline, Instant now) {
+        return repository.markNotified(deadline.id().value(), deadline.organizationId().value(),
+                deadline.data().date(), deadline.status(), now) > 0;
     }
 
     @Override

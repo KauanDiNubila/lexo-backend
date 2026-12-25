@@ -4,6 +4,9 @@ import app.lexo.domain.DeadlineStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.Collection;
@@ -33,6 +36,13 @@ interface SpringDataDeadlineRepository extends JpaRepository<DeadlineJpaEntity, 
 
     List<DeadlineJpaEntity> findByStatusAndNotifiedAtIsNullAndDateBetween(DeadlineStatus status, Instant start,
                                                                           Instant end);
+
+    @Modifying
+    @Query("update DeadlineJpaEntity d set d.notifiedAt = :now, d.updatedAt = :now "
+            + "where d.id = :id and d.organizationId = :organizationId and d.date = :date and d.status = :status "
+            + "and d.notifiedAt is null")
+    int markNotified(@Param("id") String id, @Param("organizationId") String organizationId,
+                     @Param("date") Instant date, @Param("status") DeadlineStatus status, @Param("now") Instant now);
 
     long deleteByCaseIdAndOrganizationId(String caseId, String organizationId);
 }

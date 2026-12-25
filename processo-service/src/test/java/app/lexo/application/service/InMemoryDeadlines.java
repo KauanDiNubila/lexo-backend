@@ -4,6 +4,7 @@ import app.lexo.application.port.out.DeleteDeadlinePort;
 import app.lexo.application.port.out.DeleteDeadlinesOfCasePort;
 import app.lexo.application.port.out.LoadDeadlinePort;
 import app.lexo.application.port.out.LoadDeadlinesToRemindPort;
+import app.lexo.application.port.out.MarkDeadlineNotifiedPort;
 import app.lexo.application.port.out.SaveDeadlinePort;
 import app.lexo.domain.CaseId;
 import app.lexo.domain.Deadline;
@@ -17,9 +18,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionOperations;
 
 class InMemoryDeadlines implements SaveDeadlinePort, LoadDeadlinePort, DeleteDeadlinePort,
-        DeleteDeadlinesOfCasePort, LoadDeadlinesToRemindPort {
+        DeleteDeadlinesOfCasePort, LoadDeadlinesToRemindPort, MarkDeadlineNotifiedPort,
+        TransactionOperations {
 
     private final Map<String, Deadline> deadlines = new LinkedHashMap<>();
     private int sequence;
@@ -58,6 +63,32 @@ class InMemoryDeadlines implements SaveDeadlinePort, LoadDeadlinePort, DeleteDea
                 .filter(deadline -> deadline.status() == DeadlineStatus.PENDING && deadline.notifiedAt() == null
                         && !deadline.data().date().isBefore(from) && !deadline.data().date().isAfter(to))
                 .toList();
+    }
+
+    @Override
+    public boolean markNotified(Deadline deadline, Instant now) {
+        return byId(deadline.organizationId(), deadline.id())
+                .filter(current -> current.notifiedAt() == null)
+                .map(current -> save(Deadline.restore(current.id(), current.organizationId(), current.data(),
+                        current.status(), now)))
+                .isPresent();
+    }
+
+    @Override
+    public <T> T execute(TransactionCallback<T> action) {
+        Map<String, Deadline> before = new LinkedHashMap<>(deadlines);
+        SimpleTransactionStatus status = new SimpleTransactionStatus();
+        boolean committed = false;
+        try {
+            T result = action.doInTransaction(status);
+            committed = !status.isRollbackOnly();
+            return result;
+        } finally {
+            if (!committed) {
+                deadlines.clear();
+                deadlines.putAll(before);
+            }
+        }
     }
 
     List<Deadline> all() {

@@ -7,6 +7,7 @@ import app.lexo.application.port.out.ListDeadlinesPort;
 import app.lexo.application.port.out.LoadDeadlinePort;
 import app.lexo.application.port.out.LoadDeadlinesOfCasesPort;
 import app.lexo.application.port.out.LoadDeadlinesToRemindPort;
+import app.lexo.application.port.out.MarkDeadlineNotifiedPort;
 import app.lexo.application.port.out.PendingDeadlinesPort;
 import app.lexo.application.port.out.SaveDeadlinePort;
 import app.lexo.common.web.PageParams;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -52,6 +54,10 @@ class DeadlinePersistenceAdapterIntegrationTest extends IntegrationTestBase {
     private LoadDeadlinesToRemindPort toRemind;
     @Autowired
     private LoadDeadlinesOfCasesPort ofCases;
+    @Autowired
+    private MarkDeadlineNotifiedPort markNotified;
+    @Autowired
+    private TransactionOperations transaction;
 
     private OrganizationId newOrganization() {
         return new OrganizationId(UUID.randomUUID().toString());
@@ -68,9 +74,7 @@ class DeadlinePersistenceAdapterIntegrationTest extends IntegrationTestBase {
         OrganizationId organization = newOrganization();
         Deadline saved = saveDeadline(organization, new CaseId("case-1"), Duration.ofDays(2));
         saved.complete();
-        saved.markNotified(NOW);
-
-        save.save(saved);
+        save.save(Deadline.restore(saved.id(), organization, saved.data(), saved.status(), NOW));
 
         Deadline read = load.byId(organization, saved.id()).orElseThrow();
         assertThat(read.status()).isEqualTo(DeadlineStatus.COMPLETED);
@@ -150,8 +154,7 @@ class DeadlinePersistenceAdapterIntegrationTest extends IntegrationTestBase {
         Deadline inside = saveDeadline(organization, caseId, Duration.ofDays(1));
         Deadline outside = saveDeadline(organization, caseId, Duration.ofDays(10));
         Deadline notified = saveDeadline(organization, caseId, Duration.ofDays(2));
-        notified.markNotified(NOW);
-        save.save(notified);
+        save.save(Deadline.restore(notified.id(), organization, notified.data(), notified.status(), NOW));
         Deadline completed = saveDeadline(organization, caseId, Duration.ofDays(2));
         completed.complete();
         save.save(completed);
@@ -176,5 +179,28 @@ class DeadlinePersistenceAdapterIntegrationTest extends IntegrationTestBase {
 
         assertThat(found).hasSize(2);
         assertThat(found).extracting(deadline -> deadline.data().date()).isSorted();
+    }
+
+    @Test
+    @DisplayName("marks a deadline as notified once, and only while it is still the one that was loaded")
+    void marksNotifiedOnce() {
+        OrganizationId organization = newOrganization();
+        Deadline deadline = saveDeadline(organization, new CaseId("case-m"), Duration.ofDays(1));
+        Deadline ofAnother = Deadline.restore(deadline.id(), newOrganization(), deadline.data(), deadline.status(), null);
+        Deadline moved = Deadline.restore(deadline.id(), organization, new DeadlineData(deadline.data().caseId(),
+                "Respond", DeadlineType.DEADLINE, NOW.plus(Duration.ofDays(5)), "text"), deadline.status(), null);
+        Deadline completed = Deadline.restore(deadline.id(), organization, deadline.data(),
+                DeadlineStatus.COMPLETED, null);
+
+        assertThat(mark(ofAnother)).isFalse();
+        assertThat(mark(moved)).isFalse();
+        assertThat(mark(completed)).isFalse();
+        assertThat(mark(deadline)).isTrue();
+        assertThat(mark(deadline)).isFalse();
+        assertThat(load.byId(organization, deadline.id()).orElseThrow().notifiedAt()).isEqualTo(NOW);
+    }
+
+    private boolean mark(Deadline deadline) {
+        return Boolean.TRUE.equals(transaction.execute(status -> markNotified.markNotified(deadline, NOW)));
     }
 }
