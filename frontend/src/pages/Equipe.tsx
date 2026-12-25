@@ -18,6 +18,7 @@ type Usuario = { id: string; name: string; email: string; role: string; totpEnab
 type Convite = { id: string; name: string; email: string; role: string };
 
 const PAPEIS = ["ADMIN", "ADVOGADO", "SECRETARIA"];
+const NOMES_NO_AVISO = 5;
 
 export function Equipe() {
   const { usuario: eu } = useAuth();
@@ -72,19 +73,40 @@ export function Equipe() {
     }
   }
 
-  async function mudarPapel(userId: string, role: string) {
+  async function mudarPapel(u: Usuario, role: string) {
     try {
-      await api.patch("/api/usuarios/papel", { userId, role });
+      await api.patch("/api/usuarios/papel", { userId: u.id, role });
       await carregar(false);
     } catch (e) {
       alert((e as Error).message);
+      return;
     }
+    if (role === "SECRETARIA") await oferecerRevogarPortais(u);
   }
 
-  async function remover(id: string) {
+  async function remover(u: Usuario) {
     if (!confirm("Remover este usuário?")) return;
-    await api.del(`/api/usuarios/${id}`);
+    await api.del(`/api/usuarios/${u.id}`);
     await carregar(false);
+    await oferecerRevogarPortais(u);
+  }
+
+  async function oferecerRevogarPortais(u: Usuario) {
+    const rota = `/api/clientes/portais?criadoPor=${u.id}`;
+    try {
+      const portais = await api.get<{ id: string; name: string }[]>(rota);
+      if (portais.length === 0) return;
+      const nomes = portais.slice(0, NOMES_NO_AVISO).map((p) => p.name).join(", ");
+      const restantes = portais.length - NOMES_NO_AVISO;
+      const revogar = confirm(
+        `${u.name} criou ${portais.length} link(s) de portal que continuam ativos e mostram os honorários: ` +
+          `${nomes}${restantes > 0 ? ` e mais ${restantes}` : ""}.\n\n` +
+          "Revogar agora? Os clientes que usam esses links também perdem o acesso, até receberem um link novo."
+      );
+      if (revogar) await api.del(rota);
+    } catch {
+      alert(`Não foi possível verificar ou revogar os links de portal criados por ${u.name}. Confira na tela de clientes.`);
+    }
   }
 
   async function revogar(id: string) {
@@ -133,7 +155,7 @@ export function Equipe() {
                     {u.id === eu?.id ? (
                       <span className="text-muted-foreground">{u.role}</span>
                     ) : (
-                      <Select value={u.role} onValueChange={(value) => mudarPapel(u.id, value)}>
+                      <Select value={u.role} onValueChange={(value) => mudarPapel(u, value)}>
                         <SelectTrigger size="sm" className="w-36">
                           <SelectValue />
                         </SelectTrigger>
@@ -154,7 +176,7 @@ export function Equipe() {
                   </td>
                   <td className="px-5 py-3.5 text-right">
                     {u.id !== eu?.id && (
-                      <button onClick={() => remover(u.id)} className="text-[13px] font-medium text-destructive hover:underline">
+                      <button onClick={() => remover(u)} className="text-[13px] font-medium text-destructive hover:underline">
                         Remover
                       </button>
                     )}

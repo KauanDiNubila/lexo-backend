@@ -20,3 +20,4 @@ hexagonal seguiu o fluxo da ADR 0001.
 | [0013](0013-limite-por-cliente-e-identidade-completa-no-gateway.md) | Limite por cliente atrás do proxy e identidade completa no gateway |
 | [0014](0014-nomes-em-ingles-nas-bibliotecas-compartilhadas.md) | Nomes em inglês nas bibliotecas compartilhadas |
 | [0016](0016-troca-e-redefinicao-de-senha.md) | Troca e redefinição de senha |
+| [0017](0017-quem-gera-o-link-do-portal.md) | Quem gera o link do portal do cliente |

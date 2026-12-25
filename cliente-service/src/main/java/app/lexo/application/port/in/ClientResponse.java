@@ -18,6 +18,7 @@ public record ClientResponse(
         String notes,
         @JsonProperty("portalAtivo") boolean portalActive,
         @JsonProperty("portalExpiraEm") Instant portalExpiresAt,
+        @JsonProperty("portalCriadoPor") String portalCreatedBy,
         Instant createdAt
 ) implements Serializable {
 
@@ -33,6 +34,7 @@ public record ClientResponse(
                 data.notes(),
                 client.portalActiveAt(now),
                 link == null ? null : link.expiresAt(),
+                link == null || link.issuer() == null ? null : link.issuer().name(),
                 client.createdAt());
     }
 }

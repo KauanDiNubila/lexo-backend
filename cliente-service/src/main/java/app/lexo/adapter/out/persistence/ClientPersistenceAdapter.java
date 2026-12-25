@@ -1,12 +1,15 @@
 package app.lexo.adapter.out.persistence;
 
 import app.lexo.application.port.in.ClientOption;
+import app.lexo.application.port.out.ListPortalLinksPort;
 import app.lexo.application.port.out.LoadClientPort;
 import app.lexo.application.port.out.CountClientsPort;
 import app.lexo.application.port.out.DeleteClientPort;
 import app.lexo.application.port.out.ClientExistsPort;
 import app.lexo.application.port.out.ListClientsPort;
 import app.lexo.application.port.out.ListClientOptionsPort;
+import app.lexo.application.port.out.LockClientPort;
+import app.lexo.application.port.out.LockPortalLinksPort;
 import app.lexo.application.port.out.SaveClientPort;
 import app.lexo.common.web.PageParams;
 import app.lexo.common.web.PageParamsMapper;
@@ -19,12 +22,13 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
 @Component
-class ClientPersistenceAdapter implements SaveClientPort, LoadClientPort, DeleteClientPort,
-        ListClientsPort, ListClientOptionsPort, CountClientsPort, ClientExistsPort {
+class ClientPersistenceAdapter implements SaveClientPort, LoadClientPort, LockClientPort, DeleteClientPort,
+        ListPortalLinksPort, LockPortalLinksPort, ListClientsPort, ListClientOptionsPort, CountClientsPort, ClientExistsPort {
 
     private static final String OPTIONS_CACHE = "clientes-opcoes-v2";
 
@@ -49,6 +53,28 @@ class ClientPersistenceAdapter implements SaveClientPort, LoadClientPort, Delete
     public Optional<Client> byId(OrganizationId organizationId, ClientId clientId) {
         return repository.findByIdAndOrganizationId(clientId.value(), organizationId.value())
                 .map(ClientMapper::toDomain);
+    }
+
+    @Override
+    public Optional<Client> lock(OrganizationId organizationId, ClientId clientId) {
+        return repository.findWithLockByIdAndOrganizationId(clientId.value(), organizationId.value())
+                .map(ClientMapper::toDomain);
+    }
+
+    @Override
+    public List<ClientOption> activeCreatedBy(OrganizationId organizationId, String userId, Instant now) {
+        return repository.findByOrganizationIdAndPortalCreatedByAndPortalTokenExpiresAtAfterOrderByNameAsc(
+                        organizationId.value(), userId, now).stream()
+                .map(entity -> new ClientOption(entity.getId(), entity.name))
+                .toList();
+    }
+
+    @Override
+    public List<Client> lockActiveCreatedBy(OrganizationId organizationId, String userId, Instant now) {
+        return repository.findWithLockByOrganizationIdAndPortalCreatedByAndPortalTokenExpiresAtAfterOrderById(
+                        organizationId.value(), userId, now).stream()
+                .map(ClientMapper::toDomain)
+                .toList();
     }
 
     @Override

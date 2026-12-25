@@ -10,6 +10,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DisplayName("Client")
 class ClientTest {
 
+    private static final PortalIssuer ISSUER = new PortalIssuer("user-1", "Ana");
+
     private static final Instant NOW = Instant.parse("2026-11-11T12:00:00Z");
     private static final OrganizationId ORGANIZATION = new OrganizationId("escritorio-1");
 
@@ -43,7 +45,7 @@ class ClientTest {
     @DisplayName("update replaces the data and keeps the portal link")
     void update() {
         Client client = Client.register(ORGANIZATION, data("Maria Souza"));
-        client.generatePortalLink("abc", NOW, 90);
+        client.generatePortalLink("abc", NOW, 90, ISSUER);
 
         client.update(data("Maria Souza Lima"));
 
@@ -56,7 +58,7 @@ class ClientTest {
     void linkValidity() {
         Client client = Client.register(ORGANIZATION, data("Maria Souza"));
 
-        PortalLink link = client.generatePortalLink("abc", NOW, 90);
+        PortalLink link = client.generatePortalLink("abc", NOW, 90, ISSUER);
 
         assertThat(link.expiresAt()).isEqualTo(Instant.parse("2027-02-09T12:00:00Z"));
         assertThat(client.portalActiveAt(NOW.plusSeconds(60))).isTrue();
@@ -69,9 +71,9 @@ class ClientTest {
     @DisplayName("generating a new link replaces the previous one")
     void newLinkReplacesPrevious() {
         Client client = Client.register(ORGANIZATION, data("Maria Souza"));
-        client.generatePortalLink("primeiro", NOW, 90);
+        client.generatePortalLink("primeiro", NOW, 90, ISSUER);
 
-        client.generatePortalLink("segundo", NOW, 90);
+        client.generatePortalLink("segundo", NOW, 90, ISSUER);
 
         assertThat(client.portalLink().tokenHash()).isEqualTo("segundo");
     }
@@ -80,7 +82,7 @@ class ClientTest {
     @DisplayName("revoke removes the link")
     void revoke() {
         Client client = Client.register(ORGANIZATION, data("Maria Souza"));
-        client.generatePortalLink("abc", NOW, 90);
+        client.generatePortalLink("abc", NOW, 90, ISSUER);
 
         client.revokePortalLink();
 
@@ -92,7 +94,7 @@ class ClientTest {
     @DisplayName("a link without expiry is never active")
     void linkWithoutExpiry() {
         Client client = Client.restore(new ClientId("c1"), ORGANIZATION, data("Maria Souza"),
-                new PortalLink("abc", null), NOW);
+                new PortalLink("abc", null, null), NOW);
 
         assertThat(client.portalActiveAt(NOW)).isFalse();
     }

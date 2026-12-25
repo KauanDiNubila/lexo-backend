@@ -33,13 +33,17 @@ public class Client {
         this.data = newData;
     }
 
-    public PortalLink generatePortalLink(String tokenHash, Instant now, long validityDays) {
-        this.portalLink = new PortalLink(tokenHash, now.plus(validityDays, ChronoUnit.DAYS));
+    public PortalLink generatePortalLink(String tokenHash, Instant now, long validityDays, PortalIssuer issuer) {
+        this.portalLink = new PortalLink(tokenHash, now.plus(validityDays, ChronoUnit.DAYS), issuer);
         return portalLink;
     }
 
     public void revokePortalLink() {
         this.portalLink = null;
+    }
+
+    public boolean hasPortalLink() {
+        return portalLink != null;
     }
 
     public boolean portalActiveAt(Instant now) {
