@@ -3,6 +3,7 @@ package app.lexo.adapter.out.persistence;
 import app.lexo.IntegrationTestBase;
 import app.lexo.application.port.out.DeleteDeadlinePort;
 import app.lexo.application.port.out.DeleteDeadlinesOfCasePort;
+import app.lexo.application.port.out.DueDeadline;
 import app.lexo.application.port.out.ListDeadlinesPort;
 import app.lexo.application.port.out.LoadDeadlinePort;
 import app.lexo.application.port.out.LoadDeadlinesOfCasesPort;
@@ -160,7 +161,7 @@ class DeadlinePersistenceAdapterIntegrationTest extends IntegrationTestBase {
         save.save(completed);
 
         List<DeadlineId> ids = toRemind.pendingNotNotifiedBetween(NOW, NOW.plus(Duration.ofDays(3))).stream()
-                .map(Deadline::id).toList();
+                .map(DueDeadline::id).toList();
 
         assertThat(ids).contains(inside.id()).doesNotContain(outside.id(), notified.id(), completed.id());
     }
@@ -186,21 +187,25 @@ class DeadlinePersistenceAdapterIntegrationTest extends IntegrationTestBase {
     void marksNotifiedOnce() {
         OrganizationId organization = newOrganization();
         Deadline deadline = saveDeadline(organization, new CaseId("case-m"), Duration.ofDays(1));
-        Deadline ofAnother = Deadline.restore(deadline.id(), newOrganization(), deadline.data(), deadline.status(), null);
-        Deadline moved = Deadline.restore(deadline.id(), organization, new DeadlineData(deadline.data().caseId(),
-                "Respond", DeadlineType.DEADLINE, NOW.plus(Duration.ofDays(5)), "text"), deadline.status(), null);
-        Deadline completed = Deadline.restore(deadline.id(), organization, deadline.data(),
-                DeadlineStatus.COMPLETED, null);
+        DueDeadline due = new DueDeadline(deadline.id(), organization, deadline.data().caseId(), "Respond",
+                deadline.data().date());
+        DueDeadline ofAnother = new DueDeadline(due.id(), newOrganization(), due.caseId(), due.title(), due.date());
+        DueDeadline moved = new DueDeadline(due.id(), organization, due.caseId(), due.title(),
+                due.date().plusSeconds(60));
 
         assertThat(mark(ofAnother)).isFalse();
         assertThat(mark(moved)).isFalse();
-        assertThat(mark(completed)).isFalse();
-        assertThat(mark(deadline)).isTrue();
-        assertThat(mark(deadline)).isFalse();
+        deadline.complete();
+        save.save(deadline);
+        assertThat(mark(due)).isFalse();
+        deadline.reopen();
+        save.save(deadline);
+        assertThat(mark(due)).isTrue();
+        assertThat(mark(due)).isFalse();
         assertThat(load.byId(organization, deadline.id()).orElseThrow().notifiedAt()).isEqualTo(NOW);
     }
 
-    private boolean mark(Deadline deadline) {
+    private boolean mark(DueDeadline deadline) {
         return Boolean.TRUE.equals(transaction.execute(status -> markNotified.markNotified(deadline, NOW)));
     }
 }

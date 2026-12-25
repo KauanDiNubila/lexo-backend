@@ -7,13 +7,14 @@ import app.lexo.domain.UserId;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 record CaseRequest(
         @NotBlank(message = "Selecione um cliente") String clientId,
         @NotBlank(message = "N\u00famero do processo \u00e9 obrigat\u00f3rio") String number,
         String area,
         @NotNull CaseStatus status,
-        String description,
+        @Size(max = 10_000, message = "Texto deve ter no máximo 10000 caracteres") String description,
         @JsonProperty("responsavelId") String responsibleId
 ) {
 

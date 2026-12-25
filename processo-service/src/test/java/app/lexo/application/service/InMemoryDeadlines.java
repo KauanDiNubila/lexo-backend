@@ -2,6 +2,7 @@ package app.lexo.application.service;
 
 import app.lexo.application.port.out.DeleteDeadlinePort;
 import app.lexo.application.port.out.DeleteDeadlinesOfCasePort;
+import app.lexo.application.port.out.DueDeadline;
 import app.lexo.application.port.out.LoadDeadlinePort;
 import app.lexo.application.port.out.LoadDeadlinesToRemindPort;
 import app.lexo.application.port.out.MarkDeadlineNotifiedPort;
@@ -58,15 +59,17 @@ class InMemoryDeadlines implements SaveDeadlinePort, LoadDeadlinePort, DeleteDea
     }
 
     @Override
-    public List<Deadline> pendingNotNotifiedBetween(Instant from, Instant to) {
+    public List<DueDeadline> pendingNotNotifiedBetween(Instant from, Instant to) {
         return deadlines.values().stream()
                 .filter(deadline -> deadline.status() == DeadlineStatus.PENDING && deadline.notifiedAt() == null
                         && !deadline.data().date().isBefore(from) && !deadline.data().date().isAfter(to))
+                .map(deadline -> new DueDeadline(deadline.id(), deadline.organizationId(), deadline.data().caseId(),
+                        deadline.data().title(), deadline.data().date()))
                 .toList();
     }
 
     @Override
-    public boolean markNotified(Deadline deadline, Instant now) {
+    public boolean markNotified(DueDeadline deadline, Instant now) {
         return byId(deadline.organizationId(), deadline.id())
                 .filter(current -> current.notifiedAt() == null)
                 .map(current -> save(Deadline.restore(current.id(), current.organizationId(), current.data(),

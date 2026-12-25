@@ -2,6 +2,7 @@ package app.lexo.adapter.out.persistence;
 
 import app.lexo.application.port.out.DeleteDeadlinePort;
 import app.lexo.application.port.out.DeleteDeadlinesOfCasePort;
+import app.lexo.application.port.out.DueDeadline;
 import app.lexo.application.port.out.ListDeadlinesPort;
 import app.lexo.application.port.out.LoadDeadlinePort;
 import app.lexo.application.port.out.LoadDeadlinesOfCasesPort;
@@ -94,15 +95,17 @@ class DeadlinePersistenceAdapter implements SaveDeadlinePort, LoadDeadlinePort, 
     }
 
     @Override
-    public List<Deadline> pendingNotNotifiedBetween(Instant from, Instant to) {
-        return repository.findByStatusAndNotifiedAtIsNullAndDateBetween(DeadlineStatus.PENDING, from, to).stream()
-                .map(DeadlineMapper::toDomain).toList();
+    public List<DueDeadline> pendingNotNotifiedBetween(Instant from, Instant to) {
+        return repository.findDue(DeadlineStatus.PENDING, from, to).stream()
+                .map(row -> new DueDeadline(new DeadlineId(row.getId()), new OrganizationId(row.getOrganizationId()),
+                        new CaseId(row.getCaseId()), row.getTitle(), row.getDate()))
+                .toList();
     }
 
     @Override
-    public boolean markNotified(Deadline deadline, Instant now) {
+    public boolean markNotified(DueDeadline deadline, Instant now) {
         return repository.markNotified(deadline.id().value(), deadline.organizationId().value(),
-                deadline.data().date(), deadline.status(), now) > 0;
+                deadline.date(), DeadlineStatus.PENDING, now) > 0;
     }
 
     @Override
