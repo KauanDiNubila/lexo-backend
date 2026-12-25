@@ -15,7 +15,6 @@ import app.lexo.domain.PortalToken;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -24,7 +23,6 @@ import java.util.List;
 import java.util.Set;
 
 @Service
-@Transactional(readOnly = true)
 class GetPortalService implements GetPortalQuery {
 
     private static final Logger log = LoggerFactory.getLogger(GetPortalService.class);
