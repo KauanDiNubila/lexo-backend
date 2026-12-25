@@ -1,6 +1,7 @@
 package app.lexo.adapter.in.web;
 
 import app.lexo.IntegrationTestBase;
+import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -12,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -42,7 +44,7 @@ class AuditApiBehaviorTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$[0].entityId").value("c-1"))
                 .andExpect(jsonPath("$[0].id").exists())
                 .andExpect(jsonPath("$[0].createdAt").exists())
-                .andExpect(jsonPath("$[0].userId").doesNotExist())
+                .andExpect(jsonPath("$[0].userId").exists())
                 .andExpect(jsonPath("$[0].organizationId").doesNotExist())
                 .andExpect(jsonPath("$[0].updatedAt").doesNotExist());
     }
@@ -113,5 +115,53 @@ class AuditApiBehaviorTest extends IntegrationTestBase {
     void unauthenticated() throws Exception {
         mvc.perform(get("/api/auditoria"))
                 .andExpect(status().isForbidden());
+    }
+
+    private void insertMany(Identity admin, int count, Instant base, boolean sameInstant) {
+        List<Object[]> rows = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            Timestamp at = Timestamp.from(sameInstant ? base : base.plusSeconds(i));
+            rows.add(new Object[]{UUID.randomUUID().toString(), admin.orgId(), "ACAO", "e" + i, at, at});
+        }
+        jdbc.batchUpdate("insert into audit_logs (id, organization_id, user_name, action, description, created_at, "
+                + "updated_at) values (?, ?, 'Ana', ?, ?, ?, ?)", rows);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    @DisplayName("older entries are reached page by page, each one exactly once, even when they share the same instant")
+    void olderEntriesAreReachable(boolean sameInstant) throws Exception {
+        Identity admin = Identity.create();
+        insertMany(admin, 405, Instant.now().minusSeconds(3600), sameInstant);
+        List<String> seen = new ArrayList<>();
+        String url = "/api/auditoria";
+        for (int request = 0; request < 4; request++) {
+            JsonNode page = om.readTree(getAs(admin, url).andExpect(status().isOk()).andReturn().getResponse()
+                    .getContentAsString());
+            assertThat(page.size()).isEqualTo(request < 2 ? 200 : request == 2 ? 5 : 0);
+            page.forEach(entry -> seen.add(entry.get("description").asText()));
+            if (!page.isEmpty()) {
+                JsonNode last = page.get(page.size() - 1);
+                url = "/api/auditoria?ate=" + last.get("createdAt").asText() + "&antesDe=" + last.get("id").asText();
+            }
+        }
+
+        assertThat(seen).hasSize(405).doesNotHaveDuplicates();
+    }
+
+    @Test
+    @DisplayName("a date jumps over newer entries, stays in the organization and is required with the last id")
+    void jumpsToADate() throws Exception {
+        Identity admin = Identity.create();
+        Identity other = Identity.create();
+        insertEntry(admin.orgId(), "REMOVEU_USUARIO", "antigo", Instant.parse("2026-01-10T12:00:00Z"));
+        insertEntry(other.orgId(), "ACAO", "de outro", Instant.parse("2026-03-01T12:00:00Z"));
+        insertMany(admin, 201, Instant.parse("2026-02-01T12:00:00Z"), false);
+        getAs(admin, "/api/auditoria?ate=2026-01-31T23:59:59Z").andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].description").value("antigo"));
+        getAs(admin, "/api/auditoria?antesDe=qualquer").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Informe a data do último registro junto com o id"));
+        getAs(admin, "/api/auditoria?ate=ontem").andExpect(status().isBadRequest());
     }
 }

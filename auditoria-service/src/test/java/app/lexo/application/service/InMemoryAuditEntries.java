@@ -1,6 +1,7 @@
 package app.lexo.application.service;
 
-import app.lexo.application.port.out.LoadLatestAuditEntriesPort;
+import app.lexo.application.port.in.AuditPosition;
+import app.lexo.application.port.out.LoadAuditEntriesPort;
 import app.lexo.application.port.out.SaveAuditEntryPort;
 import app.lexo.domain.AuditEntry;
 import app.lexo.domain.AuditEntryId;
@@ -11,12 +12,13 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-class InMemoryAuditEntries implements SaveAuditEntryPort, LoadLatestAuditEntriesPort {
+class InMemoryAuditEntries implements SaveAuditEntryPort, LoadAuditEntriesPort {
 
     static final Instant NOW = Instant.parse("2026-11-13T12:00:00Z");
 
     private final List<AuditEntry> stored = new ArrayList<>();
     int lastLimit;
+    AuditPosition lastPosition;
 
     @Override
     public AuditEntry save(AuditEntry entry) {
@@ -28,7 +30,8 @@ class InMemoryAuditEntries implements SaveAuditEntryPort, LoadLatestAuditEntries
     }
 
     @Override
-    public List<AuditEntry> latest(OrganizationId organizationId, int limit) {
+    public List<AuditEntry> newestFirst(OrganizationId organizationId, AuditPosition from, int limit) {
+        lastPosition = from;
         lastLimit = limit;
         return stored.stream()
                 .filter(e -> e.organizationId().equals(organizationId))

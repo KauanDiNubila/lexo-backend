@@ -1,6 +1,7 @@
 package app.lexo.application.service;
 
 import app.lexo.application.port.out.DeadlineReminder;
+import app.lexo.application.port.out.DueDeadline;
 import app.lexo.application.port.out.UserContact;
 import app.lexo.domain.Case;
 import app.lexo.domain.CaseData;
@@ -56,7 +57,7 @@ class SendDeadlineRemindersServiceTest {
         return queueUp && sent.add(reminder);
     }
 
-    private boolean mark(Deadline deadline, Instant now) {
+    private boolean mark(DueDeadline deadline, Instant now) {
         if (!databaseUp) {
             throw new IllegalStateException("database down");
         }

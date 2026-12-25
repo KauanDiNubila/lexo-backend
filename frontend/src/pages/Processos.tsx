@@ -471,6 +471,7 @@ export function Processos() {
               />
             </div>
             <Textarea
+              maxLength={10000}
               placeholder="Detalhes (opcional)"
               rows={2}
               value={andForm.description}

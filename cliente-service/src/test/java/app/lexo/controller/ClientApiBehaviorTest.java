@@ -66,6 +66,20 @@ class ClientApiBehaviorTest extends IntegrationTestBase {
     }
 
     @Test
+    @DisplayName("notes accept up to 10000 characters")
+    void notesLimit() throws Exception {
+        Identity id = Identity.create();
+        Map<String, Object> client = data("Maria Souza", null, null, null);
+        client.put("notes", "a".repeat(10_000));
+        postAs(id, "/api/clientes", client).andExpect(status().isCreated());
+
+        client.put("notes", "a".repeat(10_001));
+        postAs(id, "/api/clientes", client)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", containsString("no máximo 10000 caracteres")));
+    }
+
+    @Test
     @DisplayName("blank optional fields become null")
     void blankFieldsBecomeNull() throws Exception {
         Identity id = Identity.create();

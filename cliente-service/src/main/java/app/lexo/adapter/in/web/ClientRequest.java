@@ -10,7 +10,7 @@ record ClientRequest(
         String document,
         String email,
         String phone,
-        String notes
+        @Size(max = 10_000, message = "Texto deve ter no máximo 10000 caracteres") String notes
 ) {
 
     ClientData toData() {

@@ -6,5 +6,5 @@ import java.util.List;
 
 public interface ListAuditEntriesQuery {
 
-    List<AuditEntryResponse> latest(OrganizationId organizationId);
+    List<AuditEntryResponse> list(OrganizationId organizationId, AuditPosition from);
 }

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { api } from "../lib/api";
 import { AlterarSenhaForm } from "../components/AlterarSenhaForm";
+import { HistoricoAuditoria } from "../components/HistoricoAuditoria";
 import { useAuth } from "../lib/auth";
 
 type OrganizacaoInfo = { id: string; name: string; plan: string; trialEndsAt: string | null; membros: number };
@@ -10,15 +11,6 @@ type PerfilInfo = { id: string; name: string; email: string; role: string; totpE
 type Conta = { organizacao: OrganizacaoInfo; usuario: PerfilInfo };
 
 type Aviso = { tipo: "ok" | "erro"; texto: string } | null;
-
-type RegistroAuditoria = {
-  id: string;
-  userName: string;
-  action: string;
-  entityType: string | null;
-  description: string;
-  createdAt: string;
-};
 
 const rotuloPlano: Record<string, string> = {
   trial: "Teste grátis",
@@ -133,9 +125,6 @@ export function Configuracoes() {
   const [codigoOff, setCodigoOff] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const [registros, setRegistros] = useState<RegistroAuditoria[]>([]);
-  const [carregandoAuditoria, setCarregandoAuditoria] = useState(true);
-  const [erroAuditoria, setErroAuditoria] = useState<string | null>(null);
 
   async function carregar() {
     try {
@@ -148,15 +137,6 @@ export function Configuracoes() {
   useEffect(() => {
     carregar();
   }, []);
-
-  useEffect(() => {
-    if (conta?.usuario.role !== "ADMIN") return;
-    api
-      .get<RegistroAuditoria[]>("/api/auditoria")
-      .then(setRegistros)
-      .catch((e) => setErroAuditoria((e as Error).message))
-      .finally(() => setCarregandoAuditoria(false));
-  }, [conta?.usuario.role]);
 
   function flash(a: Aviso) {
     setAviso(a);
@@ -385,52 +365,7 @@ export function Configuracoes() {
           </Secao>
         </div>
 
-        {ehAdmin && (
-          <div style={{ marginTop: 8 }}>
-            <h2 style={{ fontSize: 16, fontWeight: 700, margin: "0 0 4px" }}>Auditoria</h2>
-            <p style={{ color: "var(--color-text-muted)", fontSize: 14, margin: "0 0 16px" }}>
-              {registros.length} evento(s) · consumidos do Kafka pelo <code>auditoria-service</code>
-            </p>
-            <div className="card" style={{ overflow: "hidden" }}>
-              {carregandoAuditoria ? (
-                <div style={{ padding: 40, textAlign: "center", color: "var(--color-text-muted)" }}>Carregando...</div>
-              ) : erroAuditoria ? (
-                <div style={{ padding: 40, textAlign: "center", color: "var(--color-danger)" }}>{erroAuditoria}</div>
-              ) : registros.length === 0 ? (
-                <div style={{ padding: 40, textAlign: "center", color: "var(--color-text-muted)" }}>
-                  Nenhum evento ainda. Crie um cliente ou processo para gerar eventos.
-                </div>
-              ) : (
-                <table style={{ width: "100%", borderCollapse: "collapse" }}>
-                  <thead>
-                    <tr style={{ textAlign: "left", color: "var(--color-text-muted)", fontSize: 12 }}>
-                      <th style={{ padding: "0.85rem 1.25rem", fontWeight: 600 }}>AÇÃO</th>
-                      <th style={{ padding: "0.85rem 1.25rem", fontWeight: 600 }}>DESCRIÇÃO</th>
-                      <th style={{ padding: "0.85rem 1.25rem", fontWeight: 600 }}>POR</th>
-                      <th style={{ padding: "0.85rem 1.25rem", fontWeight: 600 }}>QUANDO</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {registros.map((r) => (
-                      <tr key={r.id} style={{ borderTop: "1px solid var(--color-border)", fontSize: 14 }}>
-                        <td style={{ padding: "0.85rem 1.25rem" }}>
-                          <span style={{ fontSize: 12, fontWeight: 700, color: "var(--color-primary)", background: "var(--color-primary-soft)", padding: "0.2rem 0.6rem", borderRadius: 6 }}>
-                            {r.action}
-                          </span>
-                        </td>
-                        <td style={{ padding: "0.85rem 1.25rem" }}>{r.description}</td>
-                        <td style={{ padding: "0.85rem 1.25rem", color: "var(--color-text-muted)" }}>{r.userName}</td>
-                        <td style={{ padding: "0.85rem 1.25rem", color: "var(--color-text-muted)" }}>
-                          {new Date(r.createdAt).toLocaleString("pt-BR")}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
-          </div>
-        )}
+        {ehAdmin && <HistoricoAuditoria />}
         </>
       )}
     </div>

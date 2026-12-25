@@ -1,8 +1,9 @@
 package app.lexo.application.service;
 
 import app.lexo.application.port.in.AuditEntryResponse;
+import app.lexo.application.port.in.AuditPosition;
 import app.lexo.application.port.in.ListAuditEntriesQuery;
-import app.lexo.application.port.out.LoadLatestAuditEntriesPort;
+import app.lexo.application.port.out.LoadAuditEntriesPort;
 import app.lexo.domain.OrganizationId;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,17 +14,17 @@ import java.util.List;
 @Transactional(readOnly = true)
 class AuditEntryQueryService implements ListAuditEntriesQuery {
 
-    private static final int LATEST = 200;
+    private static final int PAGE = 200;
 
-    private final LoadLatestAuditEntriesPort loadLatestAuditEntriesPort;
+    private final LoadAuditEntriesPort loadAuditEntriesPort;
 
-    AuditEntryQueryService(LoadLatestAuditEntriesPort loadLatestAuditEntriesPort) {
-        this.loadLatestAuditEntriesPort = loadLatestAuditEntriesPort;
+    AuditEntryQueryService(LoadAuditEntriesPort loadAuditEntriesPort) {
+        this.loadAuditEntriesPort = loadAuditEntriesPort;
     }
 
     @Override
-    public List<AuditEntryResponse> latest(OrganizationId organizationId) {
-        return loadLatestAuditEntriesPort.latest(organizationId, LATEST).stream()
+    public List<AuditEntryResponse> list(OrganizationId organizationId, AuditPosition from) {
+        return loadAuditEntriesPort.newestFirst(organizationId, from, PAGE).stream()
                 .map(AuditEntryResponse::of)
                 .toList();
     }

@@ -34,8 +34,11 @@ interface SpringDataDeadlineRepository extends JpaRepository<DeadlineJpaEntity, 
 
     long deleteByIdAndOrganizationId(String id, String organizationId);
 
-    List<DeadlineJpaEntity> findByStatusAndNotifiedAtIsNullAndDateBetween(DeadlineStatus status, Instant start,
-                                                                          Instant end);
+    @Query("select d.id as id, d.organizationId as organizationId, d.caseId as caseId, d.title as title, "
+            + "d.date as date from DeadlineJpaEntity d "
+            + "where d.status = :status and d.notifiedAt is null and d.date between :start and :end")
+    List<DueDeadlineRow> findDue(@Param("status") DeadlineStatus status, @Param("start") Instant start,
+                                 @Param("end") Instant end);
 
     @Modifying
     @Query("update DeadlineJpaEntity d set d.notifiedAt = :now, d.updatedAt = :now "

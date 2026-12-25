@@ -2,6 +2,7 @@ package app.lexo.application.service;
 
 import app.lexo.application.port.in.SendDeadlineRemindersUseCase;
 import app.lexo.application.port.out.DeadlineReminder;
+import app.lexo.application.port.out.DueDeadline;
 import app.lexo.application.port.out.LoadCasesByIdsPort;
 import app.lexo.application.port.out.LoadDeadlinesToRemindPort;
 import app.lexo.application.port.out.LoadUserContactPort;
@@ -11,7 +12,6 @@ import app.lexo.application.port.out.SendReminderPort;
 import app.lexo.application.port.out.UserContact;
 import app.lexo.domain.Case;
 import app.lexo.domain.CaseId;
-import app.lexo.domain.Deadline;
 import app.lexo.domain.OrganizationId;
 import app.lexo.domain.UserId;
 import org.slf4j.Logger;
@@ -66,19 +66,19 @@ class SendDeadlineRemindersService implements SendDeadlineRemindersUseCase {
             return 0;
         }
         Instant now = clock.instant();
-        List<Deadline> due = loadDeadlinesPort.pendingNotNotifiedBetween(now, now.plus(WINDOW));
+        List<DueDeadline> due = loadDeadlinesPort.pendingNotNotifiedBetween(now, now.plus(WINDOW));
         if (due.isEmpty()) {
             log.info("[cron] deadline reminders: no pending deadline in the window");
             return 0;
         }
         Map<CaseId, Case> casesById = loadCasesPort
-                .byIds(due.stream().map(deadline -> deadline.data().caseId()).distinct().toList()).stream()
+                .byIds(due.stream().map(deadline -> deadline.caseId()).distinct().toList()).stream()
                 .collect(Collectors.toMap(Case::id, value -> value));
         Map<ContactKey, Optional<UserContact>> contacts = new HashMap<>();
         int notified = 0;
-        for (Deadline deadline : due) {
+        for (DueDeadline deadline : due) {
             try {
-                if (reminderOf(deadline, casesById.get(deadline.data().caseId()), contacts)
+                if (reminderOf(deadline, casesById.get(deadline.caseId()), contacts)
                         .filter(reminder -> markAndSend(deadline, reminder, now)).isPresent()) {
                     notified++;
                 }
@@ -91,7 +91,7 @@ class SendDeadlineRemindersService implements SendDeadlineRemindersUseCase {
         return notified;
     }
 
-    private boolean markAndSend(Deadline deadline, DeadlineReminder reminder, Instant now) {
+    private boolean markAndSend(DueDeadline deadline, DeadlineReminder reminder, Instant now) {
         return Boolean.TRUE.equals(transaction.execute(status -> {
             if (!markNotifiedPort.markNotified(deadline, now)) {
                 log.info("[cron] deadline {} changed during the run, skipping", deadline.id().value());
@@ -99,7 +99,7 @@ class SendDeadlineRemindersService implements SendDeadlineRemindersUseCase {
             }
             if (!sendReminderPort.send(reminder)) {
                 log.warn("[cron] reminder of deadline \"{}\" could not be queued, it will be retried on the next run",
-                        deadline.data().title());
+                        deadline.title());
                 status.setRollbackOnly();
                 return false;
             }
@@ -107,12 +107,12 @@ class SendDeadlineRemindersService implements SendDeadlineRemindersUseCase {
         }));
     }
 
-    private Optional<DeadlineReminder> reminderOf(Deadline deadline, Case value,
+    private Optional<DeadlineReminder> reminderOf(DueDeadline deadline, Case value,
                                                   Map<ContactKey, Optional<UserContact>> contacts) {
         UserId responsible = value == null ? null : value.data().responsibleId();
         if (responsible == null) {
             log.warn("[cron] deadline \"{}\" (case {}) has no responsible, skipping",
-                    deadline.data().title(), deadline.data().caseId().value());
+                    deadline.title(), deadline.caseId().value());
             return Optional.empty();
         }
         UserContact contact = contacts
@@ -121,11 +121,11 @@ class SendDeadlineRemindersService implements SendDeadlineRemindersUseCase {
                 .orElse(null);
         if (contact == null || contact.email() == null || contact.email().isBlank()) {
             log.warn("[cron] responsible {} of deadline \"{}\" not found or without e-mail, skipping",
-                    responsible.value(), deadline.data().title());
+                    responsible.value(), deadline.title());
             return Optional.empty();
         }
         return Optional.of(new DeadlineReminder(contact.name(), contact.email(),
-                deadline.data().title(), deadline.data().date()));
+                deadline.title(), deadline.date()));
     }
 
     private record ContactKey(OrganizationId organizationId, UserId userId) {

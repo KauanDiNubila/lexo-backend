@@ -1,6 +1,7 @@
 package app.lexo.application.service;
 
 import app.lexo.application.port.in.AuditEntryResponse;
+import app.lexo.application.port.in.AuditPosition;
 import app.lexo.domain.AuditEntry;
 import app.lexo.domain.OrganizationId;
 import org.junit.jupiter.api.DisplayName;
@@ -27,11 +28,14 @@ class AuditEntryQueryServiceTest {
     }
 
     @Test
-    @DisplayName("asks for the 200 latest entries")
+    @DisplayName("asks for 200 entries from the given position")
     void asksForTwoHundred() {
-        service.latest(ORGANIZATION);
+        AuditPosition from = new AuditPosition(InMemoryAuditEntries.NOW, "entry-9");
+
+        service.list(ORGANIZATION, from);
 
         assertThat(entries.lastLimit).isEqualTo(200);
+        assertThat(entries.lastPosition).isEqualTo(from);
     }
 
     @Test
@@ -41,7 +45,7 @@ class AuditEntryQueryServiceTest {
         store(OTHER, "de outro escritorio");
         store(ORGANIZATION, "segundo");
 
-        List<AuditEntryResponse> result = service.latest(ORGANIZATION);
+        List<AuditEntryResponse> result = service.list(ORGANIZATION, AuditPosition.newest());
 
         assertThat(result).extracting(AuditEntryResponse::description).containsExactly("segundo", "primeiro");
         AuditEntryResponse first = result.get(0);
@@ -58,6 +62,6 @@ class AuditEntryQueryServiceTest {
     void empty() {
         store(OTHER, "x");
 
-        assertThat(service.latest(ORGANIZATION)).isEmpty();
+        assertThat(service.list(ORGANIZATION, AuditPosition.newest())).isEmpty();
     }
 }

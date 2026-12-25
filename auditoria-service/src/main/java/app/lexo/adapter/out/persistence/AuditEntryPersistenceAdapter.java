@@ -1,17 +1,17 @@
 package app.lexo.adapter.out.persistence;
 
-import app.lexo.application.port.out.LoadLatestAuditEntriesPort;
+import app.lexo.application.port.in.AuditPosition;
+import app.lexo.application.port.out.LoadAuditEntriesPort;
 import app.lexo.application.port.out.SaveAuditEntryPort;
 import app.lexo.domain.AuditEntry;
 import app.lexo.domain.OrganizationId;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 
 @Component
-class AuditEntryPersistenceAdapter implements SaveAuditEntryPort, LoadLatestAuditEntriesPort {
+class AuditEntryPersistenceAdapter implements SaveAuditEntryPort, LoadAuditEntriesPort {
 
     private final SpringDataAuditEntryRepository repository;
 
@@ -25,9 +25,9 @@ class AuditEntryPersistenceAdapter implements SaveAuditEntryPort, LoadLatestAudi
     }
 
     @Override
-    public List<AuditEntry> latest(OrganizationId organizationId, int limit) {
-        PageRequest page = PageRequest.of(0, limit, Sort.by(Sort.Direction.DESC, "createdAt"));
-        return repository.findByOrganizationId(organizationId.value(), page).stream()
+    public List<AuditEntry> newestFirst(OrganizationId organizationId, AuditPosition from, int limit) {
+        return repository.findNewestFirst(organizationId.value(), from.until(), from.beforeId(), Limit.of(limit))
+                .stream()
                 .map(AuditEntryMapper::toDomain)
                 .toList();
     }
