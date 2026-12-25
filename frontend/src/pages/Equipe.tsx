@@ -18,6 +18,7 @@ type Usuario = { id: string; name: string; email: string; role: string; totpEnab
 type Convite = { id: string; name: string; email: string; role: string };
 
 const PAPEIS = ["ADMIN", "ADVOGADO", "SECRETARIA"];
+const NOMES_NO_AVISO = 5;
 
 export function Equipe() {
   const { usuario: eu } = useAuth();
@@ -72,13 +73,15 @@ export function Equipe() {
     }
   }
 
-  async function mudarPapel(userId: string, role: string) {
+  async function mudarPapel(u: Usuario, role: string) {
     try {
-      await api.patch("/api/usuarios/papel", { userId, role });
+      await api.patch("/api/usuarios/papel", { userId: u.id, role });
       await carregar(false);
     } catch (e) {
       alert((e as Error).message);
+      return;
     }
+    if (role === "SECRETARIA") await oferecerRevogarPortais(u);
   }
 
   async function remover(u: Usuario) {
@@ -89,18 +92,20 @@ export function Equipe() {
   }
 
   async function oferecerRevogarPortais(u: Usuario) {
+    const rota = `/api/clientes/portais?criadoPor=${u.id}`;
     try {
-      const portais = await api.get<{ id: string; name: string }[]>(`/api/clientes/portais?criadoPor=${u.id}`);
+      const portais = await api.get<{ id: string; name: string }[]>(rota);
       if (portais.length === 0) return;
-      const nomes = portais.map((p) => p.name).join(", ");
+      const nomes = portais.slice(0, NOMES_NO_AVISO).map((p) => p.name).join(", ");
+      const restantes = portais.length - NOMES_NO_AVISO;
       const revogar = confirm(
-        `${u.name} criou ${portais.length} link(s) de portal que continuam ativos: ${nomes}.\n\n` +
+        `${u.name} criou ${portais.length} link(s) de portal que continuam ativos e mostram os honorários: ` +
+          `${nomes}${restantes > 0 ? ` e mais ${restantes}` : ""}.\n\n` +
           "Revogar agora? Os clientes que usam esses links também perdem o acesso, até receberem um link novo."
       );
-      if (!revogar) return;
-      await Promise.all(portais.map((p) => api.del(`/api/clientes/${p.id}/portal`)));
+      if (revogar) await api.del(rota);
     } catch {
-      alert(`${u.name} foi removido, mas não foi possível revogar os links de portal. Revogue pela tela de clientes.`);
+      alert(`Não foi possível verificar ou revogar os links de portal criados por ${u.name}. Confira na tela de clientes.`);
     }
   }
 
@@ -150,7 +155,7 @@ export function Equipe() {
                     {u.id === eu?.id ? (
                       <span className="text-muted-foreground">{u.role}</span>
                     ) : (
-                      <Select value={u.role} onValueChange={(value) => mudarPapel(u.id, value)}>
+                      <Select value={u.role} onValueChange={(value) => mudarPapel(u, value)}>
                         <SelectTrigger size="sm" className="w-36">
                           <SelectValue />
                         </SelectTrigger>

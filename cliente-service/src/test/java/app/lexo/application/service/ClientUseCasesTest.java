@@ -45,7 +45,8 @@ class ClientUseCasesTest {
     private final DeleteClientService delete = new DeleteClientService(clients, clients, events);
     private final GeneratePortalLinkService generateLink =
             new GeneratePortalLinkService(clients, clients, events, clock, new PortalSettings(90));
-    private final RevokePortalLinkService revokeLink = new RevokePortalLinkService(clients, clients, events);
+    private final RevokePortalLinkService revokeLink = new RevokePortalLinkService(clients,
+            new PortalLinkRevocation(clients, events));
 
     private ClientData data(String name, String taxId) {
         return new ClientData(name, TaxId.optional(taxId), "maria@escritorio.com", "11999990000", null);

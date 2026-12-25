@@ -24,6 +24,10 @@ interface SpringDataClientRepository
     List<ClientJpaEntity> findByOrganizationIdAndPortalCreatedByAndPortalTokenExpiresAtAfterOrderByNameAsc(
             String organizationId, String portalCreatedBy, Instant now);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<ClientJpaEntity> findWithLockByOrganizationIdAndPortalCreatedByAndPortalTokenExpiresAtAfterOrderById(
+            String organizationId, String portalCreatedBy, Instant now);
+
     Optional<ClientJpaEntity> findByPortalTokenHash(String portalTokenHash);
 
     boolean existsByIdAndOrganizationId(String id, String organizationId);

@@ -13,6 +13,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
@@ -124,6 +125,62 @@ class PortalLinkControlBehaviorTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$[0].name").value("Beatriz Lima"));
         getAs(Identity.create(), url).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
         getAs(lawyer, url).andExpect(status().isForbidden());
+    }
+
+    private boolean hasLink(String clientId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("select portal_token_hash is not null from clients where id = ?",
+                Boolean.class, clientId));
+    }
+
+    @Test
+    @DisplayName("ADMIN ends every active link of a member at once, with one record per client")
+    void endsTheLinksOfAMember() throws Exception {
+        Identity admin = Identity.create();
+        Identity lawyer = colleague(admin, "ADVOGADO");
+        String first = client(admin, "Beatriz Lima");
+        String second = client(admin, "Carlos Dias");
+        String ofAdmin = client(admin, "Diana Reis");
+        link(lawyer, first);
+        link(lawyer, second);
+        link(admin, ofAdmin);
+        String url = "/api/clientes/portais?criadoPor=" + lawyer.userId();
+        deleteAs(lawyer, url).andExpect(status().isForbidden());
+        deleteAs(Identity.create(), url).andExpect(status().isNoContent());
+        assertThat(hasLink(first)).isTrue();
+
+        deleteAs(admin, url).andExpect(status().isNoContent());
+
+        assertThat(hasLink(first)).isFalse();
+        assertThat(hasLink(second)).isFalse();
+        assertThat(hasLink(ofAdmin)).isTrue();
+        verify(events).publish(argThat(e -> isEvent(e, "REVOGOU_LINK_PORTAL", admin, first)));
+        verify(events).publish(argThat(e -> isEvent(e, "REVOGOU_LINK_PORTAL", admin, second)));
+        getAs(admin, url).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    @DisplayName("when one link cannot be ended, none is")
+    void endsAllOrNone() throws Exception {
+        Identity admin = Identity.create();
+        Identity lawyer = colleague(admin, "ADVOGADO");
+        String first = client(admin, "Beatriz Lima");
+        String second = client(admin, "Carlos Dias");
+        link(lawyer, first);
+        link(lawyer, second);
+        AtomicInteger revoked = new AtomicInteger();
+        doAnswer(call -> {
+            if ("REVOGOU_LINK_PORTAL".equals(call.<DomainEvent>getArgument(0).type()) && revoked.incrementAndGet() == 2) {
+                throw new IllegalStateException("second link failed");
+            }
+            return null;
+        }).when(events).publish(argThat(e -> true));
+
+        deleteAs(admin, "/api/clientes/portais?criadoPor=" + lawyer.userId())
+                .andExpect(status().isInternalServerError());
+
+        assertThat(revoked).hasValue(2);
+        assertThat(hasLink(first)).isTrue();
+        assertThat(hasLink(second)).isTrue();
     }
 
     @Test

@@ -9,6 +9,7 @@ import app.lexo.application.port.out.ClientExistsPort;
 import app.lexo.application.port.out.ListClientsPort;
 import app.lexo.application.port.out.ListClientOptionsPort;
 import app.lexo.application.port.out.LockClientPort;
+import app.lexo.application.port.out.LockPortalLinksPort;
 import app.lexo.application.port.out.SaveClientPort;
 import app.lexo.common.web.PageParams;
 import app.lexo.common.web.PageParamsMapper;
@@ -27,7 +28,7 @@ import java.util.Optional;
 
 @Component
 class ClientPersistenceAdapter implements SaveClientPort, LoadClientPort, LockClientPort, DeleteClientPort,
-        ListPortalLinksPort, ListClientsPort, ListClientOptionsPort, CountClientsPort, ClientExistsPort {
+        ListPortalLinksPort, LockPortalLinksPort, ListClientsPort, ListClientOptionsPort, CountClientsPort, ClientExistsPort {
 
     private static final String OPTIONS_CACHE = "clientes-opcoes-v2";
 
@@ -65,6 +66,14 @@ class ClientPersistenceAdapter implements SaveClientPort, LoadClientPort, LockCl
         return repository.findByOrganizationIdAndPortalCreatedByAndPortalTokenExpiresAtAfterOrderByNameAsc(
                         organizationId.value(), userId, now).stream()
                 .map(entity -> new ClientOption(entity.getId(), entity.name))
+                .toList();
+    }
+
+    @Override
+    public List<Client> lockActiveCreatedBy(OrganizationId organizationId, String userId, Instant now) {
+        return repository.findWithLockByOrganizationIdAndPortalCreatedByAndPortalTokenExpiresAtAfterOrderById(
+                        organizationId.value(), userId, now).stream()
+                .map(ClientMapper::toDomain)
                 .toList();
     }
 
