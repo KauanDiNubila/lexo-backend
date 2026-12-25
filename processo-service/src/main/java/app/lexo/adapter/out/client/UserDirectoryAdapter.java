@@ -4,9 +4,9 @@ import app.lexo.application.port.out.LoadUserContactPort;
 import app.lexo.application.port.out.UserContact;
 import app.lexo.application.port.out.UserExistsPort;
 import app.lexo.common.error.ServiceUnavailableException;
-import app.lexo.common.reference.ReferenceId;
 import app.lexo.domain.OrganizationId;
 import app.lexo.domain.UserId;
+import feign.FeignException;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,8 +28,7 @@ class UserDirectoryAdapter implements UserExistsPort, LoadUserContactPort {
     @Override
     @CircuitBreaker(name = "auth-service", fallbackMethod = "existsFallback")
     public boolean exists(OrganizationId organizationId, UserId userId) {
-        return ReferenceId.isWellFormed(userId.value())
-                && client.userExists(userId.value(), organizationId.value()).exists();
+        return client.userExists(userId.value(), organizationId.value()).exists();
     }
 
     @SuppressWarnings("unused")
@@ -44,6 +43,12 @@ class UserDirectoryAdapter implements UserExistsPort, LoadUserContactPort {
     public Optional<UserContact> byId(OrganizationId organizationId, UserId userId) {
         return Optional.ofNullable(client.findUser(userId.value(), organizationId.value()))
                 .map(user -> new UserContact(user.name(), user.email()));
+    }
+
+    @SuppressWarnings("unused")
+    private Optional<UserContact> contactFallback(OrganizationId organizationId, UserId userId,
+                                                  FeignException.NotFound removedUser) {
+        return Optional.empty();
     }
 
     @SuppressWarnings("unused")

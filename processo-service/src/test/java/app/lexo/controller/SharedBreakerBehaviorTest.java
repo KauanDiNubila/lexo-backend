@@ -12,7 +12,10 @@ import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.support.PropertiesLoaderUtils;
 import org.springframework.data.redis.core.ValueOperations;
@@ -40,6 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @DisplayName("One organization cannot open the breaker shared by all (production breaker settings)")
+@ExtendWith(OutputCaptureExtension.class)
 class SharedBreakerBehaviorTest extends IntegrationTestBase {
 
     private static final int ENOUGH_TO_OPEN = 6;
@@ -96,9 +100,28 @@ class SharedBreakerBehaviorTest extends IntegrationTestBase {
     }
 
     @Test
+    @DisplayName("a malformed reference is not a successful call, so it cannot close a breaker that is testing recovery")
+    void malformedReferencesDoNotCloseTheBreaker() throws Exception {
+        breakers.circuitBreaker("cliente-service").transitionToOpenState();
+        breakers.circuitBreaker("cliente-service").transitionToHalfOpenState();
+        breakers.circuitBreaker("auth-service").transitionToOpenState();
+        breakers.circuitBreaker("auth-service").transitionToHalfOpenState();
+
+        for (int i = 0; i < ENOUGH_TO_OPEN; i++) {
+            postAs(Identity.create(), "/api/processos", caseData("a/b", "SB-7" + i)).andExpect(status().isNotFound());
+        }
+        assertThat(breakers.circuitBreaker("cliente-service").getState()).isEqualTo(CircuitBreaker.State.HALF_OPEN);
+
+        for (int i = 0; i < ENOUGH_TO_OPEN; i++) {
+            postAs(Identity.create(), "/api/processos", caseWithResponsible("a/b", "SB-8" + i)).andExpect(status().isNotFound());
+        }
+        assertThat(breakers.circuitBreaker("auth-service").getState()).isEqualTo(CircuitBreaker.State.HALF_OPEN);
+    }
+
+    @Test
     @DisplayName("removed responsibles do not stop the reminders of the others")
     @SuppressWarnings("unchecked")
-    void removedResponsibles() throws Exception {
+    void removedResponsibles(CapturedOutput output) throws Exception {
         ValueOperations<String, String> values = mock(ValueOperations.class);
         when(redis.opsForValue()).thenReturn(values);
         when(values.setIfAbsent(anyString(), anyString(), any(Duration.class))).thenReturn(true);
@@ -119,6 +142,7 @@ class SharedBreakerBehaviorTest extends IntegrationTestBase {
         verify(rabbit).convertAndSend(eq(RabbitConfig.EXCHANGE), eq(RabbitConfig.ROUTING_KEY),
                 argThat((Object task) -> task instanceof EmailTask email && "ana@firm.com".equals(email.recipient())));
         assertThat(breakers.circuitBreaker("auth-service").getState()).isEqualTo(CircuitBreaker.State.CLOSED);
+        assertThat(output).contains("not found or without e-mail").doesNotContain("auth-service unavailable");
     }
 
     private void deadlineOf(Identity id, String responsibleId, String number) throws Exception {

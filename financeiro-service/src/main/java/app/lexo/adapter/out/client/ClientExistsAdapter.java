@@ -2,7 +2,6 @@ package app.lexo.adapter.out.client;
 
 import app.lexo.application.port.out.ClientExistsPort;
 import app.lexo.common.error.ServiceUnavailableException;
-import app.lexo.common.reference.ReferenceId;
 import app.lexo.domain.ClientId;
 import app.lexo.domain.OrganizationId;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
@@ -24,8 +23,7 @@ class ClientExistsAdapter implements ClientExistsPort {
     @Override
     @CircuitBreaker(name = "cliente-service", fallbackMethod = "existsFallback")
     public boolean exists(OrganizationId organizationId, ClientId clientId) {
-        return ReferenceId.isWellFormed(clientId.value())
-                && client.clientExists(clientId.value(), organizationId.value()).exists();
+        return client.clientExists(clientId.value(), organizationId.value()).exists();
     }
 
     @SuppressWarnings("unused")

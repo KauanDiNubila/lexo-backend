@@ -90,6 +90,25 @@ class SharedBreakerBehaviorTest extends IntegrationTestBase {
     }
 
     @Test
+    @DisplayName("a malformed reference is not a successful call, so it cannot close a breaker that is testing recovery")
+    void malformedReferencesDoNotCloseTheBreaker() throws Exception {
+        breakers.circuitBreaker("cliente-service").transitionToOpenState();
+        breakers.circuitBreaker("cliente-service").transitionToHalfOpenState();
+        breakers.circuitBreaker("processo-service").transitionToOpenState();
+        breakers.circuitBreaker("processo-service").transitionToHalfOpenState();
+
+        for (int i = 0; i < ENOUGH_TO_OPEN; i++) {
+            postAs(Identity.create(), "/api/financeiro", invoice("a/b", null)).andExpect(status().isNotFound());
+        }
+        assertThat(breakers.circuitBreaker("cliente-service").getState()).isEqualTo(CircuitBreaker.State.HALF_OPEN);
+
+        for (int i = 0; i < ENOUGH_TO_OPEN; i++) {
+            postAs(Identity.create(), "/api/financeiro", invoice(newId(), "a/b")).andExpect(status().isNotFound());
+        }
+        assertThat(breakers.circuitBreaker("processo-service").getState()).isEqualTo(CircuitBreaker.State.HALF_OPEN);
+    }
+
+    @Test
     @DisplayName("a refused call does not count as an outage; a failing service does")
     void onlyOutagesOpen() throws Exception {
         when(clientService.clientExists(anyString(), anyString())).thenThrow(answer(404));

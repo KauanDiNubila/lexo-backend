@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -39,15 +40,16 @@ class CaseUseCasesTest {
 
     private static final OrganizationId ORGANIZATION = new OrganizationId("org-1");
     private static final OrganizationId OTHER_ORGANIZATION = new OrganizationId("org-2");
-    private static final ClientId CLIENT = new ClientId("client-1");
+    private static final ClientId CLIENT = new ClientId(newId());
+    private static final UserId RESPONSIBLE = new UserId(newId());
     private static final Actor ACTOR = new Actor("user-1", "Ana");
 
     private final InMemoryCases cases = new InMemoryCases();
     private final InMemoryDeadlines deadlines = new InMemoryDeadlines();
     private final InMemoryMovements movements = new InMemoryMovements();
     private final List<CaseEvent> events = new ArrayList<>();
-    private final Set<String> knownClients = new HashSet<>(Set.of("client-1"));
-    private final Set<String> knownUsers = new HashSet<>(Set.of("user-1"));
+    private final Set<String> knownClients = new HashSet<>(Set.of(CLIENT.value()));
+    private final Set<String> knownUsers = new HashSet<>(Set.of(RESPONSIBLE.value()));
     private final CaseReferences references = new CaseReferences(
             (organization, client) -> knownClients.contains(client.value()),
             (organization, user) -> knownUsers.contains(user.value()));
@@ -56,6 +58,10 @@ class CaseUseCasesTest {
     private final UpdateCaseService update = new UpdateCaseService(references, cases, cases, events::add);
     private final DeleteCaseService delete = new DeleteCaseService(cases, removal, events::add);
     private final DeleteClientCasesService deleteOfClient = new DeleteClientCasesService(cases, removal);
+
+    private static String newId() {
+        return UUID.randomUUID().toString();
+    }
 
     private CaseData data(ClientId client, String number, UserId responsible) {
         return new CaseData(client, number, "Civel", CaseStatus.ACTIVE, null, responsible);
@@ -76,10 +82,10 @@ class CaseUseCasesTest {
     @DisplayName("creating saves the case and publishes the created event")
     void creates() {
         CaseResponse response = create.create(new CreateCaseCommand(ORGANIZATION, ACTOR,
-                data(CLIENT, "0001", new UserId("user-1"))));
+                data(CLIENT, "0001", RESPONSIBLE)));
 
         assertThat(response.number()).isEqualTo("0001");
-        assertThat(response.responsibleId()).isEqualTo("user-1");
+        assertThat(response.responsibleId()).isEqualTo(RESPONSIBLE.value());
         assertThat(cases.all()).hasSize(1);
         assertThat(events).singleElement().satisfies(event -> {
             assertThat(event.type()).isEqualTo("PROCESSO_CRIADO");
@@ -91,10 +97,10 @@ class CaseUseCasesTest {
     @Test
     @DisplayName("an unknown client or responsible is refused before anything is saved")
     void refusesUnknownReferences() {
-        assertThatThrownBy(() -> open(ORGANIZATION, new ClientId("ghost"), "0002"))
+        assertThatThrownBy(() -> open(ORGANIZATION, new ClientId(newId()), "0002"))
                 .isInstanceOf(ClientNotFoundException.class);
         assertThatThrownBy(() -> create.create(new CreateCaseCommand(ORGANIZATION, ACTOR,
-                data(CLIENT, "0003", new UserId("ghost")))))
+                data(CLIENT, "0003", new UserId(newId())))))
                 .isInstanceOf(ResponsibleNotFoundException.class);
 
         assertThat(cases.all()).isEmpty();
@@ -118,7 +124,7 @@ class CaseUseCasesTest {
     @DisplayName("updating checks the references before looking for the case")
     void updateChecksReferencesFirst() {
         assertThatThrownBy(() -> update.update(new UpdateCaseCommand(ORGANIZATION, new CaseId("ghost-case"), ACTOR,
-                data(new ClientId("ghost"), "x", null)))).isInstanceOf(ClientNotFoundException.class);
+                data(new ClientId(newId()), "x", null)))).isInstanceOf(ClientNotFoundException.class);
         assertThatThrownBy(() -> update.update(new UpdateCaseCommand(ORGANIZATION, new CaseId("ghost-case"), ACTOR,
                 data(CLIENT, "x", null)))).isInstanceOf(CaseNotFoundException.class);
     }
@@ -159,8 +165,9 @@ class CaseUseCasesTest {
     void deletesCasesOfClient() {
         String first = open(ORGANIZATION, CLIENT, "0007").id();
         open(ORGANIZATION, CLIENT, "0008");
-        knownClients.add("client-2");
-        String other = open(ORGANIZATION, new ClientId("client-2"), "0009").id();
+        ClientId otherClient = new ClientId(newId());
+        knownClients.add(otherClient.value());
+        String other = open(ORGANIZATION, otherClient, "0009").id();
         String foreign = open(OTHER_ORGANIZATION, CLIENT, "0010").id();
         addChildren(ORGANIZATION, first);
         events.clear();
