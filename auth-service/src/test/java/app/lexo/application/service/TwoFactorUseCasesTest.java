@@ -32,8 +32,10 @@ class TwoFactorUseCasesTest {
     void wire() {
         h = new AuthHarness();
         start = new StartTwoFactorService(h.store, h.store, h.cipher, h.totp);
-        confirm = new ConfirmTwoFactorService(h.store, h.store, h.cipher, h.totp, h.terminator, h.events);
-        disable = new DisableTwoFactorService(h.store, h.store, h.cipher, h.totp, h.terminator, h.events);
+        confirm = new ConfirmTwoFactorService(h.store, h.store, h.cipher, h.totp, h.terminator, h.events,
+                h.twoFactorEmails);
+        disable = new DisableTwoFactorService(h.store, h.store, h.attempts, h.twoFactorCheck, h.terminator, h.events,
+                h.twoFactorEmails);
         organization = h.addOrganization("Escritorio");
         user = h.addUser(organization.id(), "Ana", "ana@escritorio.com", Role.ADVOGADO);
     }

@@ -17,7 +17,7 @@ O sistema não tinha como trocar a senha nem como recuperar o acesso de quem a e
 
 **Trocar ou redefinir encerra todas as sessões.** Usa o mesmo mecanismo da remoção de usuário e da troca de papel (ADR 0006), agora num único lugar, o `SessionTerminator`. Se o Redis não aceitar o corte, a operação responde 503 e é desfeita inteira. Quem troca a senha cai e precisa entrar de novo, inclusive o próprio dispositivo: um token novo emitido no mesmo segundo do corte seria recusado pela regra `iat <= corte`.
 
-**Redefinir a senha não desliga o 2FA.** O link prova posse do e-mail, não do segundo fator. Quem tem 2FA continua precisando do código no login.
+**Redefinir a senha não desliga o 2FA.** O link prova posse do e-mail, não do segundo fator. Quem tem 2FA continua precisando do código no login. Cada código vale uma vez só: o auth guarda o último intervalo de 30 segundos aceito e recusa os anteriores. Com o 2FA ativo não dá para configurar outro sem antes desativar com o código atual, e desativar tem o mesmo limite de 5 tentativas em 15 minutos. Ligar e desligar avisam o dono por e-mail.
 
 **A troca exige a senha atual e limita as tentativas.** São 5 tentativas em 15 minutos por usuário, depois disso 429, mesmo com a senha certa. O limite protege contra quem tem um token de acesso roubado e tenta adivinhar a senha atual. Os erros de validação são 400, nunca 401, porque o frontend trata 401 como sessão expirada e deslogaria o usuário. A senha nova precisa ser diferente da atual.
 

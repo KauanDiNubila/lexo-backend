@@ -22,6 +22,8 @@ class AuthHarness {
     final Fakes.AccessCutoffs cutoffs = new Fakes.AccessCutoffs();
     final Fakes.InviteEmails emails = new Fakes.InviteEmails();
     final Fakes.PasswordEmails passwordEmails = new Fakes.PasswordEmails();
+    final Fakes.TwoFactorEmails twoFactorEmails = new Fakes.TwoFactorEmails();
+    final TwoFactorCheck twoFactorCheck = new TwoFactorCheck(cipher, totp, store);
     final SessionTerminator terminator = new SessionTerminator(store, cutoffs, Fakes.CLOCK);
     final SessionIssuer sessions = new SessionIssuer(store, accessTokens, Fakes.CLOCK, 30);
 

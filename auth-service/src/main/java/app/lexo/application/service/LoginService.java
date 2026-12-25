@@ -7,8 +7,6 @@ import app.lexo.application.port.out.LoadUserPort;
 import app.lexo.application.port.out.AttemptCounterPort;
 import app.lexo.application.port.out.LockUserPort;
 import app.lexo.application.port.out.PasswordHasher;
-import app.lexo.application.port.out.SecretCipherPort;
-import app.lexo.application.port.out.TotpPort;
 import app.lexo.domain.InvalidCredentialsException;
 import app.lexo.domain.InvalidTwoFactorCodeException;
 import app.lexo.domain.TwoFactorRequiredException;
@@ -32,19 +30,16 @@ class LoginService implements LoginUseCase {
     private final LockUserPort lockUserPort;
     private final AttemptCounterPort attemptCounterPort;
     private final PasswordHasher passwordHasher;
-    private final SecretCipherPort secretCipherPort;
-    private final TotpPort totpPort;
+    private final TwoFactorCheck twoFactorCheck;
     private final SessionIssuer sessions;
 
     LoginService(LoadUserPort loadUserPort, LockUserPort lockUserPort, AttemptCounterPort attemptCounterPort,
-                 PasswordHasher passwordHasher, SecretCipherPort secretCipherPort, TotpPort totpPort,
-                 SessionIssuer sessions) {
+                 PasswordHasher passwordHasher, TwoFactorCheck twoFactorCheck, SessionIssuer sessions) {
         this.loadUserPort = loadUserPort;
         this.lockUserPort = lockUserPort;
         this.attemptCounterPort = attemptCounterPort;
         this.passwordHasher = passwordHasher;
-        this.secretCipherPort = secretCipherPort;
-        this.totpPort = totpPort;
+        this.twoFactorCheck = twoFactorCheck;
         this.sessions = sessions;
     }
 
@@ -90,7 +85,7 @@ class LoginService implements LoginUseCase {
         if (code == null || code.isBlank()) {
             throw new TwoFactorRequiredException();
         }
-        if (!totpPort.verify(secretCipherPort.decrypt(user.twoFactorSecret()), code)) {
+        if (!twoFactorCheck.acceptsOnce(user, code)) {
             throw new InvalidTwoFactorCodeException();
         }
     }

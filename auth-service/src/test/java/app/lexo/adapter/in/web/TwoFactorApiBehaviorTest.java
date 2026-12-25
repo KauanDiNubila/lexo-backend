@@ -239,7 +239,7 @@ class TwoFactorApiBehaviorTest extends IntegrationTestBase {
         assertThat(refreshTokensAreRevoked(account.userId())).isFalse();
         Mockito.clearInvocations(redisValues);
 
-        postAs(account, "/api/2fa/desativar", Map.of("code", totpCodeFor(secret))).andExpect(status().isNoContent());
+        postAs(account, "/api/2fa/desativar", Map.of("code", nextTotpCodeFor(secret))).andExpect(status().isNoContent());
 
         assertThat(refreshTokensAreRevoked(account.userId())).isTrue();
         verify(redisValues).set(eq("session-cutoff:" + account.userId()), anyString(), eq(Duration.ofMinutes(16)));
