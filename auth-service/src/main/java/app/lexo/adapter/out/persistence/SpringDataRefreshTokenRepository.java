@@ -16,9 +16,8 @@ interface SpringDataRefreshTokenRepository extends JpaRepository<RefreshTokenJpa
     Optional<String> findUserIdByTokenHash(@Param("tokenHash") String tokenHash);
 
     @Modifying
-    @Query("update RefreshTokenJpaEntity t set t.revokedAt = :now "
-            + "where t.userId = :userId and t.revokedAt is null")
-    int revokeAllOfUser(@Param("userId") String userId, @Param("now") Instant now);
+    @Query("delete from RefreshTokenJpaEntity t where t.userId = :userId")
+    int deleteAllOfUser(@Param("userId") String userId);
 
     @Modifying
     @Query("delete from RefreshTokenJpaEntity t where t.expiresAt < :cutoff")

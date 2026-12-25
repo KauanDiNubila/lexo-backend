@@ -20,7 +20,6 @@ import app.lexo.domain.InviteId;
 import app.lexo.domain.Organization;
 import app.lexo.domain.OrganizationId;
 import app.lexo.domain.OrganizationNotFoundException;
-import app.lexo.domain.RefreshToken;
 import app.lexo.domain.User;
 import app.lexo.domain.UserInvite;
 import app.lexo.domain.UserNotFoundException;
@@ -178,7 +177,7 @@ class TeamUseCasesTest {
         changeRole.changeRole(new ChangeUserRoleCommand(organization.id(), actor, member.id(), Role.SECRETARIA));
 
         assertThat(h.store.byId(member.id()).orElseThrow().role()).isEqualTo(Role.SECRETARIA);
-        assertThat(h.store.tokens.values()).allMatch(RefreshToken::isRevoked);
+        assertThat(h.store.tokens).isEmpty();
         AccountEvent event = h.events.published.get(0);
         assertThat(event.type()).isEqualTo(EventType.ROLE_CHANGED);
         assertThat(event.entityId()).isEqualTo(member.id().value());
@@ -217,7 +216,7 @@ class TeamUseCasesTest {
 
         changeRole.changeRole(new ChangeUserRoleCommand(organization.id(), actor, member.id(), Role.SECRETARIA));
 
-        assertThat(h.store.tokens.values()).noneMatch(RefreshToken::isRevoked);
+        assertThat(h.store.tokens).isNotEmpty();
     }
 
     @Test
@@ -250,7 +249,7 @@ class TeamUseCasesTest {
         remove.remove(new RemoveUserCommand(organization.id(), actor, member.id()));
 
         assertThat(h.store.byId(member.id())).isEmpty();
-        assertThat(h.store.tokens.values()).allMatch(RefreshToken::isRevoked);
+        assertThat(h.store.tokens).isEmpty();
         AccountEvent event = h.events.published.get(0);
         assertThat(event.type()).isEqualTo(EventType.USER_REMOVED);
         assertThat(event.entityId()).isEqualTo(member.id().value());

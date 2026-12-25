@@ -166,6 +166,35 @@ class SessionRecoveryApiBehaviorTest extends IntegrationTestBase {
     }
 
     @Test
+    @DisplayName("sending the sign out twice does not end the other devices")
+    void repeatedLogoutIsNotReuse() throws Exception {
+        Account account = registerAdmin();
+        login(account.email(), PASSWORD, null).andExpect(status().isOk());
+
+        logoutWith(account.refreshToken()).andExpect(status().isNoContent());
+        logoutWith(account.refreshToken()).andExpect(status().isNoContent());
+
+        assertThat(liveSessions(account)).isEqualTo(1);
+        refreshWith(account.refreshToken()).andExpect(status().isUnauthorized());
+        assertThat(liveSessions(account)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("an old device opened after a password change is refused and does not end the new session")
+    void oldDeviceIsNotReuse() throws Exception {
+        Account account = registerAdmin();
+        String oldDevice = login(account.email(), PASSWORD, null).andReturn().getResponse()
+                .getCookie(REFRESH_COOKIE).getValue();
+        putAs(account, "/api/conta/senha", Map.of("currentPassword", PASSWORD, "newPassword", NEW_PASSWORD,
+                "confirmPassword", NEW_PASSWORD)).andExpect(status().isNoContent());
+        login(account.email(), NEW_PASSWORD, null).andExpect(status().isOk());
+
+        refreshWith(oldDevice).andExpect(status().isUnauthorized());
+
+        assertThat(liveSessions(account)).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("a reset link issued before the password was changed no longer works")
     void passwordChangeCancelsResetLinks() throws Exception {
         Account account = registerAdmin();

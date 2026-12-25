@@ -367,7 +367,7 @@ class TeamApiBehaviorTest extends IntegrationTestBase {
                 .isZero();
         assertThat(refreshTokensAreRevoked(member.userId())).isTrue();
         assertThat(jdbc.queryForObject("select count(*) from refresh_tokens where user_id = ?", Integer.class,
-                member.userId())).isEqualTo(1);
+                member.userId())).isZero();
         verify(redisValues).set(eq("session-cutoff:" + member.userId()), anyString(), eq(Duration.ofMinutes(16)));
         DomainEvent event = onlyPublishedEvent();
         assertThat(event.type()).isEqualTo("REMOVEU_USUARIO");

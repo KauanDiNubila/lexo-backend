@@ -162,7 +162,7 @@ class PersistenceAdaptersIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    @DisplayName("revoking all tokens of a user only touches that user's tokens that are still active")
+    @DisplayName("ending all sessions of a user removes every token of that user and of nobody else")
     void tokenRevocation() {
         UserId first = new UserId(UUID.randomUUID().toString());
         UserId second = new UserId(UUID.randomUUID().toString());
@@ -174,13 +174,12 @@ class PersistenceAdaptersIntegrationTest extends IntegrationTestBase {
                 NOW.plusSeconds(60)));
         entityManager.flush();
 
-        int revoked = tokens.revokeAll(first, NOW);
+        int removed = tokens.endAllOf(first);
         entityManager.clear();
 
-        assertThat(revoked).isEqualTo(1);
-        assertThat(tokens.byHash(active.tokenHash()).orElseThrow().revokedAt()).isEqualTo(NOW);
-        assertThat(tokens.byHash(alreadyRevoked.tokenHash()).orElseThrow().revokedAt())
-                .isEqualTo(NOW.minusSeconds(100));
+        assertThat(removed).isEqualTo(2);
+        assertThat(tokens.byHash(active.tokenHash())).isEmpty();
+        assertThat(tokens.byHash(alreadyRevoked.tokenHash())).isEmpty();
         assertThat(tokens.byHash(ofOther.tokenHash()).orElseThrow().isRevoked()).isFalse();
     }
 

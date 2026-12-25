@@ -469,7 +469,7 @@ class AuthApiBehaviorTest extends IntegrationTestBase {
 
     @Test
     @DisplayName("logout revokes the token and clears the cookie")
-    void logoutRevokesToken() throws Exception {
+    void logoutEndsTheSession() throws Exception {
         Account account = registerAdmin();
 
         ResultActions response = mvc.perform(post("/api/auth/logout").cookie(new Cookie(REFRESH_COOKIE,
@@ -478,8 +478,8 @@ class AuthApiBehaviorTest extends IntegrationTestBase {
         String setCookie = response.andReturn().getResponse().getHeader(HttpHeaders.SET_COOKIE);
         assertThat(setCookie).startsWith(REFRESH_COOKIE + "=;").contains("Max-Age=0", "HttpOnly", "Secure",
                 "Path=/api/auth");
-        assertThat(jdbc.queryForObject("select revoked_at is not null from refresh_tokens where token_hash = ?",
-                Boolean.class, sha256(account.refreshToken()))).isTrue();
+        assertThat(jdbc.queryForObject("select count(*) from refresh_tokens where token_hash = ?",
+                Integer.class, sha256(account.refreshToken()))).isZero();
         refreshWith(account.refreshToken()).andExpect(status().isUnauthorized());
     }
 

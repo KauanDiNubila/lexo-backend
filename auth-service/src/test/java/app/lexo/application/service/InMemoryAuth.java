@@ -5,6 +5,7 @@ import app.lexo.application.port.out.DeleteExpiredRefreshTokensPort;
 import app.lexo.application.port.out.DeleteInvitePort;
 import app.lexo.application.port.out.DeletePasswordResetsPort;
 import app.lexo.application.port.out.DeleteUserPort;
+import app.lexo.application.port.out.EndSessionsPort;
 import app.lexo.application.port.out.ListPendingInvitesPort;
 import app.lexo.application.port.out.ListUsersPort;
 import app.lexo.application.port.out.LoadInvitePort;
@@ -14,7 +15,6 @@ import app.lexo.application.port.out.LoadRefreshTokenPort;
 import app.lexo.application.port.out.LoadUserPort;
 import app.lexo.application.port.out.LockUserPort;
 import app.lexo.application.port.out.PendingInviteExistsPort;
-import app.lexo.application.port.out.RevokeUserRefreshTokensPort;
 import app.lexo.application.port.out.SaveInvitePort;
 import app.lexo.application.port.out.SaveOrganizationPort;
 import app.lexo.application.port.out.SavePasswordResetPort;
@@ -42,7 +42,7 @@ import java.util.Optional;
 
 class InMemoryAuth implements SaveUserPort, LoadUserPort, LockUserPort, UserExistsPort, ListUsersPort, CountUsersPort,
         DeleteUserPort, SaveOrganizationPort, LoadOrganizationPort, SaveRefreshTokenPort, LoadRefreshTokenPort,
-        RevokeUserRefreshTokensPort, SaveInvitePort, LoadInvitePort, ListPendingInvitesPort,
+        EndSessionsPort, SaveInvitePort, LoadInvitePort, ListPendingInvitesPort,
         PendingInviteExistsPort, DeleteInvitePort, DeleteExpiredRefreshTokensPort, SavePasswordResetPort,
         LoadPasswordResetPort, DeletePasswordResetsPort, UseTwoFactorStepPort {
 
@@ -172,15 +172,15 @@ class InMemoryAuth implements SaveUserPort, LoadUserPort, LockUserPort, UserExis
     }
 
     @Override
-    public int revokeAll(UserId userId, Instant now) {
-        int revoked = 0;
-        for (RefreshToken token : tokens.values()) {
-            if (token.userId().equals(userId) && !token.isRevoked()) {
-                token.revoke(now);
-                revoked++;
-            }
-        }
-        return revoked;
+    public void end(RefreshToken token) {
+        tokens.remove(token.id());
+    }
+
+    @Override
+    public int endAllOf(UserId userId) {
+        int before = tokens.size();
+        tokens.values().removeIf(token -> token.userId().equals(userId));
+        return before - tokens.size();
     }
 
     @Override
